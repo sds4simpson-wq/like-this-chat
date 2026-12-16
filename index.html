@@ -342,6 +342,13 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   <div class="btns"><button class="btn" data-close>닫기</button></div>
 </div></div>
 
+<!-- 종료 확인 -->
+<div class="modal-bg" id="mExit"><div class="modal msg-menu">
+  <div style="text-align:center;padding:18px 0 6px;font-weight:700;font-size:17px">앱을 종료하시겠습니까?</div>
+  <div class="hint" style="text-align:center;margin-bottom:10px">뒤로가기를 한 번 더 누르면 종료돼요</div>
+  <div class="btns" style="margin-top:6px"><button class="btn" id="exitNo">아니오</button><button class="btn primary" id="exitYes">예</button></div>
+</div></div>
+
 <!-- 캐릭터 메뉴 -->
 <div class="modal-bg" id="mCharMenu"><div class="modal msg-menu">
   <div id="cmTitle" style="text-align:center;font-weight:700;padding:10px 0 6px;color:var(--sub);font-size:14px"></div>
@@ -696,6 +703,7 @@ async function openChat(id) {
   $('#chName').textContent = c.name; $('#chAvatar').innerHTML = avatarHTML(c);
   renderConceptChip();
   $('#app').classList.add('in-chat');
+  enterChatHistory();
   renderList(); renderMsgs();
   if (matchMedia('(min-width:760px)').matches) $('#input').focus();
 }
@@ -858,7 +866,7 @@ $('#fileInput').onchange = async e => { const f = e.target.files[0]; if (!f) ret
 $('#attachPreview').onclick = e => { if (e.target.id === 'rmAttach') { pendingImage = null; renderAttach(); } };
 $('#btnMic').onclick = toggleMic;
 $('#btnTts').onclick = () => { const last = [...messages].reverse().find(m => m.role === 'assistant'); if (last) speak(last.text, cur()); };
-$('#btnBack').onclick = () => { $('#app').classList.remove('in-chat'); speechSynthesis?.cancel(); };
+$('#btnBack').onclick = () => { if (navTop === 'chat') history.back(); else closeChatView(); };
 let charLongPressed = false, charPressTimer = null, charMenuId = null;
 $('#charList').onclick = e => { if (charLongPressed) { charLongPressed = false; return; } const it = e.target.closest('.char-item'); if (it) openChat(it.dataset.id); };
 /* 캐릭터 꾹 누르기(PC는 우클릭) → 복제·편집·삭제 */
@@ -1171,6 +1179,32 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   document.getElementById('input').addEventListener('focus', () => { nearBottom = true; setTimeout(fit, 50); setTimeout(fit, 300); });
   fit();
 })();
+
+/* ===== 뒤로가기: 대화방 → 메인 → 종료 확인 ===== */
+let navTop = 'main';
+history.replaceState({ v: 'root' }, '');
+history.pushState({ v: 'main' }, '');
+function enterChatHistory() { if (navTop !== 'chat') { history.pushState({ v: 'chat' }, ''); navTop = 'chat'; } }
+function closeChatView() { $('#app').classList.remove('in-chat'); try { speechSynthesis.cancel(); } catch {} }
+function exitApp(steps) {
+  $('#mExit').classList.remove('show');
+  try { window.close(); } catch {}
+  history.go(-steps); // 첫 화면보다 더 뒤로 가면 앱이 닫힘
+}
+window.addEventListener('popstate', e => {
+  const v = e.state && e.state.v;
+  // 열려 있는 팝업이 있으면 그것부터 닫기
+  const openModal = [...document.querySelectorAll('.modal-bg.show')].find(m => m.id !== 'mExit');
+  if (openModal) { openModal.classList.remove('show'); history.pushState({ v: navTop }, ''); return; }
+  if (v === 'main') { navTop = 'main'; closeChatView(); return; }
+  if (v === 'root') {
+    if ($('#mExit').classList.contains('show')) { exitApp(1); return; } // 한 번 더 누르면 종료
+    history.pushState({ v: 'main' }, ''); navTop = 'main'; closeChatView();
+    openM('#mExit'); return;
+  }
+});
+$('#exitNo').onclick = () => $('#mExit').classList.remove('show');
+$('#exitYes').onclick = () => exitApp(2);
 </script>
 </body>
 </html>
