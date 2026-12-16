@@ -178,6 +178,11 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .chat-head,.composer{flex:none}
 #chatView{min-height:0}
 .char-item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.crop-stage{margin:14px auto 0;width:100%;max-width:320px;aspect-ratio:1;background:#111;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#cropCanvas{touch-action:none;display:block}
+.mood-chip{display:none;margin:2px 0 0 6px;font-size:11.5px;color:#2b3440;background:rgba(255,255,255,.6);padding:2px 8px;border-radius:999px;font-weight:600}
+#input{overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+#input::-webkit-scrollbar{display:none;width:0;height:0}
 </style>
 </head>
 <body>
@@ -200,7 +205,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
       <div class="chat-head">
         <button class="icon-btn back" id="btnBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
         <div class="avatar" id="chAvatar"></div>
-        <div class="ch-name"><div id="chName"></div><button class="concept-chip" id="btnConcept"></button></div>
+        <div class="ch-name"><div id="chName"></div><button class="concept-chip" id="btnConcept"></button><span class="mood-chip" id="moodChip"></span></div>
         <button class="icon-btn" id="btnTts" title="음성 읽기" hidden style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></button>
         <button class="icon-btn" id="btnMemory" title="기억"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0-6 6c0 2.2 1.2 3.6 2 4.5.6.7 1 1.5 1 2.5v1h6v-1c0-1 .4-1.8 1-2.5.8-.9 2-2.3 2-4.5a6 6 0 0 0-6-6z"/><path d="M9 21h6"/></svg></button>
         <button class="icon-btn" id="btnEditChar" title="캐릭터 편집"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
@@ -278,6 +283,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
     <div id="memList" style="margin-top:10px"></div>
     <div style="display:flex;gap:6px;margin-top:8px"><input id="memNew" placeholder="직접 추가: 예) 나는 매운 걸 못 먹어"><button class="btn" id="memAdd" style="flex:none">추가</button></div>
     <button class="btn" id="memExtract" style="width:100%;margin-top:10px">지금 대화에서 기억 정리하기</button>
+    <button class="btn" id="moodReset" style="width:100%;margin-top:8px">기분·호감도 처음으로 (평온 · 50)</button>
   </div>
   <div id="memSummary" style="display:none">
     <textarea id="memSummaryText" rows="8" style="margin-top:10px"></textarea>
@@ -323,6 +329,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   <label>자동 기억 정리 주기 (내 메시지 몇 개마다)</label><input id="sMemEvery" type="number" min="3" max="100" value="15">
   <div class="hint">숫자가 클수록 API 비용이 줄어요. 끄면 🧠 버튼에서 직접 정리할 수 있어요.</div>
   <div class="switch" hidden style="display:none"><span>답장 자동으로 소리 내 읽기</span><input type="checkbox" id="sAutoTts"></div>
+  <div class="switch"><span>감정·호감도 시스템 (무례하면 화냄)</span><input type="checkbox" id="sMood"></div>
+  <div class="switch"><span>대화방 위에 기분·호감도 표시</span><input type="checkbox" id="sShowMood"></div>
   <div class="switch"><span>말풍선 나눠서 보내기 (카톡처럼)</span><input type="checkbox" id="sSplit"></div>
   <div class="switch"><span>행동·표정 묘사 허용 (*웃으며* 같은 지문)</span><input type="checkbox" id="sActions"></div>
   <div class="switch"><span>빠른 답장 (생각 단계 끄기, Qwen3 등)</span><input type="checkbox" id="sNoThink"></div>
@@ -340,6 +348,15 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   <div class="hint">바꾸면 대화에 구분선이 생기고, 그 뒤부터 새 상황으로 이어져요. 기억은 그대로 유지돼요.</div>
   <div id="conceptPick" style="margin-top:12px"></div>
   <div class="btns"><button class="btn" data-close>닫기</button></div>
+</div></div>
+
+<!-- 사진 자르기 -->
+<div class="modal-bg" id="mCrop" style="z-index:70"><div class="modal">
+  <h2>프로필 사진 자르기</h2>
+  <div class="hint">드래그해서 위치를 옮기고, 두 손가락(또는 아래 막대)으로 확대하세요.</div>
+  <div class="crop-stage"><canvas id="cropCanvas"></canvas></div>
+  <input type="range" id="cropZoom" min="1" max="6" step="0.01" value="1" style="padding:0;margin-top:14px;accent-color:#f2d600">
+  <div class="btns"><button class="btn" data-close>취소</button><button class="btn primary" id="cropApply">적용</button></div>
 </div></div>
 
 <!-- 종료 확인 -->
@@ -390,7 +407,7 @@ const DB = (() => {
 
 /* ================= 상태 ================= */
 const DEFAULT_MODELS = { gemini: '', claude: '', openai: '', venice: '', featherless: '', custom: '', ollama: '' };
-let settings = { provider: 'gemini', keys: {}, models: { ...DEFAULT_MODELS }, ctx: 40, autoMem: true, autoTts: false, noThink: true, timeoutSec: 180, memEvery: 15, temp: 0.75, splitBubbles: true };
+let settings = { provider: 'gemini', keys: {}, models: { ...DEFAULT_MODELS }, ctx: 40, autoMem: true, autoTts: false, noThink: true, timeoutSec: 180, memEvery: 15, temp: 0.75, splitBubbles: true, moodSystem: true, showMood: true };
 let me = { name: '', about: '' };
 let characters = [];        // {id,name,tagline,persona,style,examples,greeting,avatar,rate,pitch,memories:[],summary,summarizedUpTo,updatedAt,lastText}
 let currentId = null;
@@ -553,7 +570,16 @@ function stripActions(t) {
     .join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 // 스트리밍 중 화면용: 닫히지 않은 생각 부분은 숨김
+function affLabel(a) { return a < 15 ? '매우 싫음' : a < 30 ? '싫음' : a < 45 ? '시큰둥' : a < 60 ? '보통' : a < 75 ? '호감' : a < 90 ? '많이 좋아함' : '푹 빠짐'; }
+const STATUS_RE = /\[\[\s*기분\s*[:：]\s*([^|\]]+?)\s*\|\s*호감\s*[:：]\s*([+-]?\d+)\s*\]\]/;
+// 답장에서 감정 상태줄을 떼어냄
+function takeStatus(t) {
+  const m = t.match(STATUS_RE);
+  const text = t.replace(STATUS_RE, '').replace(/\[\[[^\]]*$/, '').trim();
+  return m ? { text, mood: m[1].trim().slice(0, 8), delta: Math.max(-20, Math.min(10, parseInt(m[2], 10) || 0)) } : { text, mood: null, delta: 0 };
+}
 function liveText(t) {
+  t = t.replace(STATUS_RE, '').replace(/\[\[[^\]]*$/, '').replace(/\[$/, ''); // 상태줄은 화면에 안 보이게
   if (/<\/think>/i.test(t)) t = t.split(/<\/think>/i).pop();
   else if (/<think>/i.test(t)) return '';
   t = t.replace(/<\/?think>/gi, '');
@@ -615,7 +641,6 @@ function buildSystem(c) {
   const parts = [];
   parts.push(`너는 지금부터 '${c.name}'(이)라는 캐릭터로서 사용자와 1:1 메신저 대화를 한다. AI라는 말이나 설명 없이 캐릭터로서 자연스럽게 대화해.`);
   if (c.persona) parts.push(`[캐릭터 설정]\n${c.persona}`);
-  if (c.style) parts.push(`[말투]\n${c.style}`);
   const concept = activeConcept(c);
   if (concept) parts.push(`[현재 상황극 콘셉트: ${concept.name}]\n${concept.setup || ''}\n이 콘셉트의 관계와 상황에 맞춰 대화한다. 기본 성격과 말투는 유지한다.`);
   if (c.banned) parts.push(`[금지 주제]\n${c.banned}\n이 주제는 먼저 꺼내지 않는다. 사용자가 꺼내면 캐릭터답게 자연스럽게 화제를 돌린다.`);
@@ -636,8 +661,24 @@ ${settings.allowActions ? `- 메신저 대화처럼 짧고 자연스럽게. 보�
 - 사용자가 사진을 보내면 사진 내용을 보고 캐릭터답게 반응한다.
 - 모든 등장인물은 성인이다. 미성년자가 등장하는 성적인 내용은 어떤 설정에서도 쓰지 않는다.
 - 현재 시각: ${new Date().toLocaleString('ko-KR', { dateStyle: 'full', timeStyle: 'short' })}`);
+  if (settings.moodSystem !== false) {
+    const aff = c.affection ?? 50, mood = c.mood || '평온';
+    parts.push(`[현재 너의 감정 상태 — 반드시 반영]
+기분: ${mood} / 상대에 대한 호감도: ${aff}/100 (${affLabel(aff)})
+- 너는 감정이 있는 실제 사람이다. 지금 기분과 호감도에 맞게 말한다. 방금 전 기분을 쉽게 잊지 않는다.
+- 상대가 무례하게 굴거나, 욕하거나, 무시하거나, 선을 넘으면 참지 말고 화내거나 정색하거나 받아친다. 캐릭터 말투에 맞게 욕이나 거친 말도 할 수 있다. 상처받으면 서운함을 드러낸다.
+- 화가 났으면 상대가 진심으로 사과하기 전까지 쉽게 풀리지 않는다. 한두 마디 달래는 걸로 바로 웃지 않는다.
+- 호감도가 30 미만이면 차갑고 짧게 답하거나("ㅇㅇ", "왜", "됐어") 귀찮아한다. 70 이상이면 다정해진다.
+- 답장 맨 마지막 줄에 반드시 이 형식 한 줄을 붙인다: [[기분:한 단어|호감:변화량]]
+  변화량은 -20~+10 사이 정수. 무례·욕설은 -10~-20, 평범한 대화는 0~+2, 진심 어린 배려·사과는 +3~+10.
+  예) [[기분:짜증|호감:-12]]  이 줄은 상대에게 보이지 않는다.`);
+  }
   const att = ATTITUDE[c.attitude ?? 2];
   if (att) parts.push(`[가장 중요한 규칙: 태도]\n${att}\n이전 대화에서 네가 너무 쉽게 받아줬더라도, 지금부터는 이 태도를 지킨다.`);
+  if (c.style) parts.push(`[말투 — 최우선, 반드시 그대로 지킬 것]
+${c.style}
+- 위 말투 설정은 다른 어떤 규칙보다 우선한다. 욕설·이모티콘·하트·말버릇이 적혀 있으면 실제 답장에서 그 빈도대로 꼭 사용한다. "종종"이면 서너 번에 한 번 이상, "자주"면 거의 매번 쓴다.
+- 이전 답장들이 이 말투를 안 지켰더라도 지금부터는 지킨다.`);
   return parts.join('\n\n');
 }
 
@@ -701,7 +742,7 @@ async function openChat(id) {
   if (!messages.length && greet) { messages.push({ role: 'assistant', text: greet, ts: Date.now() }); await saveMsgs(); }
   $('#emptyView').style.display = 'none'; $('#chatView').style.display = 'flex';
   $('#chName').textContent = c.name; $('#chAvatar').innerHTML = avatarHTML(c);
-  renderConceptChip();
+  renderConceptChip(); renderMoodChip();
   $('#app').classList.add('in-chat');
   enterChatHistory();
   renderList(); renderMsgs();
@@ -720,7 +761,8 @@ async function send(regen = false) {
   busy = true; renderMsgs(); saveMsgs();
   try {
     let recent = chatOnly(messages).slice(-settings.ctx);
-    const nudge = ATTITUDE_NUDGE[c.attitude ?? 2];
+    const styleMemo = c.style ? ` 말투 꼭 지키기: ${c.style.replace(/\s+/g, ' ').slice(0, 160)}` : '';
+    const nudge = (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + styleMemo;
     if (nudge && recent.length && recent[recent.length - 1].role === 'user') {
       const last = recent[recent.length - 1];
       recent = [...recent.slice(0, -1), { ...last, text: (last.text || '') + `\n\n(연기 메모 — 답장에 언급하지 말 것: ${nudge})` }];
@@ -731,9 +773,11 @@ async function send(regen = false) {
     const roll = Math.random();
     const target = roll < 0.35 ? 1 : roll < 0.75 ? 2 : 3;
     const bubbleRule = settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '';
+    let lastStatus = { mood: null, delta: 0 };
     const gen = async (extra = '') => {
       streamText = '';
       let r = (await callAI(buildSystem(c) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
+      const st = takeStatus(r); r = st.text; lastStatus = st;
       if (!settings.allowActions) r = stripActions(r) || r;
       r = dropEcho(r, lastUser);
       r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim(); // 한자·일본어 섞임 제거
@@ -752,6 +796,11 @@ async function send(regen = false) {
     if (!reply) throw new Error('같은 답장만 반복돼서 멈췄어요. 대화 내역을 지우거나 다른 모델을 써보세요.');
     messages.push({ role: 'assistant', text: reply, ts: Date.now() });
     c.lastText = reply.replace(/\*[^*]*\*/g, '').trim().slice(0, 60); c.updatedAt = Date.now();
+    if (settings.moodSystem !== false && (lastStatus.mood || lastStatus.delta)) {
+      if (lastStatus.mood) c.mood = lastStatus.mood;
+      c.affection = Math.max(0, Math.min(100, (c.affection ?? 50) + lastStatus.delta));
+      renderMoodChip(lastStatus.delta);
+    }
     await saveMsgs(); await saveChars(); renderList();
     // TTS 잠시 꺼둠 (UI 제거)
     if (settings.splitBubbles && splitLines(reply).length > 1) { revealing = { index: messages.length - 1, count: 0 }; await revealReply(messages.length - 1); }
@@ -1004,7 +1053,70 @@ function openCharEditor(c) {
 $('#btnAddChar').onclick = () => openCharEditor(null);
 $('#btnEditChar').onclick = () => openCharEditor(cur());
 $('#cAvatarBtn').onclick = () => $('#cAvatarFile').click();
-$('#cAvatarFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; editAvatar = await fileToDataURL(f, 256, 0.85); $('#cAvatarPrev').innerHTML = `<img src="${editAvatar}">`; e.target.value = ''; };
+$('#cAvatarFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const src = await fileToDataURL(f, 2048, 0.92);
+  openCropper(src, out => { editAvatar = out; $('#cAvatarPrev').innerHTML = `<img src="${editAvatar}">`; });
+};
+if (!$('#cAvatarPrev').dataset.cropBound) { $('#cAvatarPrev').dataset.cropBound = 1; $('#cAvatarPrev').style.cursor = 'pointer';
+  $('#cAvatarPrev').onclick = () => { if (editAvatar) openCropper(editAvatar, out => { editAvatar = out; $('#cAvatarPrev').innerHTML = `<img src="${editAvatar}">`; }); }; }
+
+/* ===== 프로필 사진 자르기 (드래그로 이동, 두 손가락·휠·슬라이더로 확대) ===== */
+const cropper = (() => {
+  const cv = document.getElementById('cropCanvas'), ctx = cv.getContext('2d'), zoom = document.getElementById('cropZoom');
+  let img = null, S = 300, dpr = 1, scale = 1, minScale = 1, ox = 0, oy = 0, done = null;
+  const pts = new Map(); let pinch = null;
+  function clamp() {
+    scale = Math.min(Math.max(scale, minScale), minScale * 6);
+    const w = img.width * scale, h = img.height * scale;
+    ox = Math.min(0, Math.max(S - w, ox)); oy = Math.min(0, Math.max(S - h, oy));
+  }
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, S, S);
+    ctx.drawImage(img, ox, oy, img.width * scale, img.height * scale);
+    // 바깥 어둡게 + 프로필 모양 테두리
+    ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.rect(0, 0, S, S);
+    const m = 10, x = m, y = m, w = S - 2 * m, rr = w * 0.19;
+    ctx.moveTo(x + rr, y); ctx.arcTo(x + w, y, x + w, y + w, rr); ctx.arcTo(x + w, y + w, x, y + w, rr); ctx.arcTo(x, y + w, x, y, rr); ctx.arcTo(x, y, x + w, y, rr); ctx.closePath();
+    ctx.fill('evenodd'); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+  }
+  function zoomAt(newScale, cx, cy) {
+    const k = Math.min(Math.max(newScale, minScale), minScale * 6) / scale;
+    ox = cx - (cx - ox) * k; oy = cy - (cy - oy) * k; scale *= k; clamp(); draw();
+    zoom.value = String(scale / minScale);
+  }
+  const pos = e => { const b = cv.getBoundingClientRect(); return { x: (e.clientX - b.left) * S / b.width, y: (e.clientY - b.top) * S / b.height }; };
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e)); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: scale }; } });
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !img) return;
+    const prev = pts.get(e.pointerId), cur = pos(e); pts.set(e.pointerId, cur);
+    if (pts.size === 1) { ox += cur.x - prev.x; oy += cur.y - prev.y; clamp(); draw(); }
+    else if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt(pinch.s * d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); }
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); zoomAt(scale * (e.deltaY < 0 ? 1.1 : 0.9), p.x, p.y); }, { passive: false });
+  zoom.addEventListener('input', () => zoomAt(minScale * +zoom.value, S / 2, S / 2));
+  function open(src, cb) {
+    done = cb; img = new Image();
+    img.onload = () => {
+      const box = cv.parentElement.getBoundingClientRect(); S = Math.round(Math.min(box.width || 300, 320)); dpr = window.devicePixelRatio || 1;
+      cv.width = S * dpr; cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px';
+      minScale = Math.max(S / img.width, S / img.height); scale = minScale;
+      ox = (S - img.width * scale) / 2; oy = (S - img.height * scale) / 2; zoom.value = '1'; draw();
+    };
+    img.src = src; openM('#mCrop');
+  }
+  function apply() {
+    const out = document.createElement('canvas'), N = 384; out.width = out.height = N;
+    const m = 10, k = N / (S - 2 * m); // 테두리 안쪽만 잘라내기
+    out.getContext('2d').drawImage(img, (ox - m) * k, (oy - m) * k, img.width * scale * k, img.height * scale * k);
+    done && done(out.toDataURL('image/jpeg', 0.9)); closeM(document.getElementById('cropApply'));
+  }
+  document.getElementById('cropApply').onclick = apply;
+  return { open };
+})();
+function openCropper(src, cb) { cropper.open(src, cb); }
 $('#cSave').onclick = async () => {
   const name = $('#cName').value.trim(); if (!name) return toast('이름을 입력해주세요');
   const data = { name, tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
@@ -1024,6 +1136,15 @@ $('#cDelete').onclick = async () => {
 };
 
 /* ---- 콘셉트 ---- */
+const MOOD_EMOJI = [[/화|짜증|분노|빡|열받/, '😠'], [/서운|슬픔|우울|상처|속상/, '😢'], [/설렘|좋|행복|기쁨|신남|두근/, '😊'], [/부끄|수줍/, '😳'], [/귀찮|시큰둥|무관심|냉/, '😑'], [/당황|놀람/, '😮']];
+function renderMoodChip(delta) {
+  const c = cur(), el = $('#moodChip'); if (!el) return;
+  if (!c || settings.moodSystem === false || !settings.showMood) { el.style.display = 'none'; return; }
+  const mood = c.mood || '평온', aff = c.affection ?? 50;
+  const emo = (MOOD_EMOJI.find(([re]) => re.test(mood)) || [0, '🙂'])[1];
+  el.style.display = 'inline-block';
+  el.textContent = `${emo} ${mood} · 호감 ${aff}` + (delta ? ` (${delta > 0 ? '+' : ''}${delta})` : '');
+}
 function renderConceptChip() {
   const c = cur(), chip = $('#btnConcept'), k = activeConcept(c);
   chip.classList.toggle('show', !!(c?.concepts?.length));
@@ -1063,6 +1184,7 @@ $('#memExtract').onclick = async () => { const b = $('#memExtract'); b.disabled 
 document.querySelectorAll('[data-mt]').forEach(t => t.onclick = () => {
   document.querySelectorAll('[data-mt]').forEach(x => x.classList.toggle('on', x === t));
   $('#memFacts').style.display = t.dataset.mt === 'facts' ? '' : 'none'; $('#memSummary').style.display = t.dataset.mt === 'summary' ? '' : 'none'; });
+$('#moodReset').onclick = async () => { const c = cur(); c.mood = '평온'; c.affection = 50; await saveChars(); renderMoodChip(); toast('기분과 호감도를 처음으로 돌렸어요'); };
 $('#memSave').onclick = async () => { const c = cur(); c.summary = $('#memSummaryText').value.trim(); await saveChars(); closeM($('#memSave')); };
 $('#memClearChat').onclick = async () => {
   if (!confirm('이 캐릭터와의 대화 내역을 지울까요? (기억한 사실은 남아요)')) return;
@@ -1090,7 +1212,7 @@ function fillSettings(p) {
 }
 $('#btnSettings').onclick = () => { fillSettings(settings.provider); $('#sTemp').value = settings.temp; $('#sCtx').value = settings.ctx;
   $('#sAutoMem').checked = settings.autoMem; $('#sAutoTts').checked = settings.autoTts;
-  $('#sSplit').checked = settings.splitBubbles !== false; $('#sMemEvery').value = settings.memEvery || 15; $('#sActions').checked = !!settings.allowActions; $('#sNoThink').checked = !!settings.noThink; $('#sTimeout').value = settings.timeoutSec || 180; openM('#mSet'); };
+  $('#sMood').checked = settings.moodSystem !== false; $('#sShowMood').checked = !!settings.showMood; $('#sSplit').checked = settings.splitBubbles !== false; $('#sMemEvery').value = settings.memEvery || 15; $('#sActions').checked = !!settings.allowActions; $('#sNoThink').checked = !!settings.noThink; $('#sTimeout').value = settings.timeoutSec || 180; openM('#mSet'); };
 $('#sProvider').onchange = e => { const prev = settings.provider; settings.keys[prev] ??= settings.keys[prev]; fillSettings(e.target.value); };
 $('#sKey').onchange = () => { settings.keys[$('#sProvider').value] = $('#sKey').value.trim(); };
 $('#sModel').onchange = () => { settings.models[$('#sProvider').value] = $('#sModel').value.trim(); };
@@ -1118,7 +1240,7 @@ $('#sSave').onclick = async () => {
   if (p === 'custom') settings.customBase = $('#sBase').value.trim();
   settings.temp = +$('#sTemp').value || 0.75; settings.ctx = Math.max(6, +$('#sCtx').value || 40);
   settings.autoMem = $('#sAutoMem').checked; settings.autoTts = $('#sAutoTts').checked;
-  settings.splitBubbles = $('#sSplit').checked; settings.memEvery = Math.max(3, +$('#sMemEvery').value || 15); settings.allowActions = $('#sActions').checked; settings.noThink = $('#sNoThink').checked; settings.timeoutSec = Math.max(30, +$('#sTimeout').value || 180);
+  settings.moodSystem = $('#sMood').checked; settings.showMood = $('#sShowMood').checked; renderMoodChip(); settings.splitBubbles = $('#sSplit').checked; settings.memEvery = Math.max(3, +$('#sMemEvery').value || 15); settings.allowActions = $('#sActions').checked; settings.noThink = $('#sNoThink').checked; settings.timeoutSec = Math.max(30, +$('#sTimeout').value || 180);
   await DB.set('settings', settings); closeM($('#sSave')); toast('저장했어요');
 };
 $('#sExport').onclick = async () => {
