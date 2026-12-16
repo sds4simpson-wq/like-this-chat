@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#b2c7da">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Like this!</title>
+<style>
+:root{
+  --bg:#f5f6fa; --panel:#ffffff; --panel2:#f0f2f7; --line:#e4e7ee;
+  --text:#1d2129; --sub:#7a8394; --accent:#ff6b6b; --accent2:#ff6b6b;
+  --me:#ff6b6b; --bot:#ffffff; --danger:#e5484d; --ok:#2fb67c;
+  --soft:#fff0f0;
+  --r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:70px;line-height:1.5}
+label{display:block;font-size:13px;color:var(--sub);margin:14px 0 6px}
+.app{display:flex;height:100dvh;max-width:1200px;margin:0 auto}
+/* sidebar */
+.side{width:320px;border-right:1px solid var(--line);display:flex;flex-direction:column;background:var(--panel)}
+.side-head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 12px}
+.brand{font-weight:800;font-size:20px;letter-spacing:-.4px}
+.brand span{color:var(--accent)}
+.icon-btn{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--sub)}
+.icon-btn:hover{background:var(--panel2);color:var(--text)}
+.icon-btn svg{width:20px;height:20px}
+.char-list{flex:1;overflow:auto;padding:4px 8px}
+.char-item{display:flex;gap:12px;align-items:center;padding:10px;border-radius:12px;cursor:pointer}
+.char-item:hover{background:var(--panel2)}
+.char-item.active{background:var(--soft)}
+.avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none;background:var(--panel2);display:grid;place-items:center;font-weight:700;color:var(--accent2);overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.ci-text{min-width:0;flex:1}
+.ci-name{font-weight:700}
+.ci-last{color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.add-char{margin:8px 16px 16px;padding:12px;border-radius:12px;border:1px dashed var(--line);color:var(--sub);text-align:center}
+.add-char:hover{border-color:var(--accent);color:var(--accent)}
+/* chat */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.chat-head{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.chat-head .avatar{width:38px;height:38px}
+.ch-name{font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back{display:none}
+.msgs{flex:1;overflow:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;align-items:flex-end;max-width:100%}
+.row.me{justify-content:flex-end}
+.row .avatar{width:32px;height:32px;font-size:13px}
+.bubble{max-width:min(78%,560px);padding:10px 13px;border-radius:18px;line-height:1.55;white-space:pre-wrap;word-break:break-word;position:relative}
+.row.bot .bubble{background:var(--bot);border-bottom-left-radius:6px;box-shadow:0 1px 2px rgba(20,30,50,.08);border:1px solid var(--line)}
+.row.me .bubble{background:var(--me);color:#fff;border-bottom-right-radius:6px}
+.bubble img{display:block;max-width:220px;border-radius:12px;margin-bottom:6px}
+.bubble em{color:var(--sub);font-style:italic}
+.row.me .bubble em{color:#ffe3e3}
+.meta{font-size:11px;color:var(--sub);margin:0 2px 2px;white-space:nowrap}
+.msg-tools{display:flex;gap:2px;opacity:0;transition:.15s}
+.row:hover .msg-tools{opacity:1}
+.msg-tools button{font-size:12px;color:var(--sub);padding:2px 6px;border-radius:6px}
+.msg-tools button:hover{background:var(--panel2);color:var(--text)}
+.typing{display:inline-flex;gap:4px}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--sub);animation:b 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+.composer{padding:10px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+.attach-preview{display:flex;gap:8px;margin-bottom:8px}
+.attach-preview .thumb{position:relative}
+.attach-preview img{width:64px;height:64px;object-fit:cover;border-radius:10px}
+.attach-preview button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#333;color:#fff;font-size:12px}
+.comp-row{display:flex;gap:6px;align-items:flex-end}
+.comp-row textarea{min-height:44px;max-height:140px;resize:none;border-radius:22px;padding:11px 16px}
+.send{width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;flex:none}
+.send:disabled{opacity:.4}
+.send svg{width:20px;height:20px}
+.mic.on{color:var(--danger);background:var(--soft)}
+.empty{flex:1;display:grid;place-items:center;color:var(--sub);text-align:center;padding:24px;line-height:1.7}
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(20,25,35,.35);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal-bg.show{display:flex}
+@media(min-width:760px){.modal-bg{align-items:center}}
+.modal{background:var(--panel);width:100%;max-width:560px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:760px){.modal{border-radius:20px}}
+.modal h2{margin:0 0 4px;font-size:19px}
+.modal .hint{color:var(--sub);font-size:12.5px;line-height:1.55;margin-top:6px}
+.btns{display:flex;gap:8px;margin-top:20px}
+.btn{flex:1;padding:12px;border-radius:12px;background:var(--panel2);font-weight:600}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.danger{color:var(--danger)}
+.av-pick{display:flex;align-items:center;gap:14px}
+.av-pick .avatar{width:72px;height:72px;font-size:26px}
+.mem-item{display:flex;gap:8px;align-items:flex-start;background:var(--panel2);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px;line-height:1.5}
+.mem-item span{flex:1}
+.mem-item button{color:var(--sub);font-size:13px}
+.tabs{display:flex;gap:6px;margin:12px 0 4px}
+.tab{padding:7px 12px;border-radius:999px;background:var(--panel2);color:var(--sub);font-size:13px}
+.tab.on{background:var(--accent);color:#fff}
+.switch{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.switch input{width:auto}
+.concept-chip{display:none;margin-top:2px;font-size:12px;color:var(--accent2);background:var(--soft);padding:2px 9px;border-radius:999px;font-weight:600}
+.concept-chip.show{display:inline-block}
+.row.cont{margin-top:-6px}
+.av-space{width:32px;flex:none}
+.divider{align-self:center;font-size:12px;color:var(--sub);background:var(--panel2);padding:4px 12px;border-radius:999px;margin:6px 0}
+.concept-box{background:var(--panel2);border-radius:12px;padding:10px;margin-bottom:8px}
+.concept-box input,.concept-box textarea{background:var(--bg);margin-top:6px}
+.concept-box .cb-head{display:flex;gap:6px;align-items:center}
+.concept-box .cb-head button{color:var(--danger);font-size:13px;flex:none;padding:0 6px}
+.pick-item{display:block;width:100%;text-align:left;background:var(--panel2);border-radius:12px;padding:12px;margin-bottom:8px}
+.pick-item.on{outline:2px solid var(--accent)}
+.pick-item small{display:block;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d2129e6;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:99;display:none;max-width:90vw}
+@media(max-width:759px){
+  .side{width:100%;border-right:0}
+  .app.in-chat .side{display:none}
+  .app:not(.in-chat) .main{display:none}
+  .back{display:grid}
+  .msg-tools{opacity:1}
+}
+
+/* ===== 메신저(카톡 스타일) 테마 ===== */
+:root{
+  --bg:#ffffff; --panel:#ffffff; --panel2:#f2f2f2; --line:#e6e6e6;
+  --text:#191919; --sub:#8a8a8a; --accent:#fee500; --accent2:#3c1e1e;
+  --me:#fee500; --bot:#ffffff; --soft:#f6f6f6; --chatbg:#b2c7da;
+}
+.brand span{color:#191919;background:#fee500;padding:0 6px;border-radius:6px}
+.char-item.active{background:#f2f2f2}
+.avatar{border-radius:38%;background:#c9d6e3;color:#fff}
+.char-item .avatar{width:48px;height:48px}
+.main{background:var(--chatbg)}
+.chat-head{background:var(--chatbg);border-bottom:0}
+.chat-head .ch-name,#chName{color:#191919}
+.msgs{background:var(--chatbg);gap:8px}
+.row .avatar{width:40px;height:40px;align-self:flex-start}
+.av-space{width:40px}
+.row.cont{margin-top:-4px}
+.bcol{display:flex;flex-direction:column;align-items:flex-start;max-width:min(72%,520px)}
+.bname{font-size:12.5px;color:#4a4a4a;margin:0 0 4px 2px}
+.bcol .bubble{max-width:100%}
+.bubble{border-radius:14px;padding:8px 11px;font-size:14.5px;line-height:1.45}
+.row.bot .bubble{background:#fff;border:0;box-shadow:none;border-radius:14px}
+.row.me .bubble{background:#fee500;color:#191919;border-radius:14px}
+.row.bot .bubble.first{border-top-left-radius:4px}
+.row.me .bubble{border-top-right-radius:4px}
+.row.me .bubble em{color:#6b5d00}
+.meta{color:#556270;font-size:10.5px}
+.msg-tools button{color:#46525e}
+.typing i{background:#9aa4ad}
+.divider{background:rgba(0,0,0,.12);color:#fff}
+.concept-chip{background:rgba(255,255,255,.6);color:#191919}
+.composer{background:#fff;border-top:0}
+.comp-row textarea{background:#fff;border:1px solid #e6e6e6;border-radius:10px}
+.send{background:#fee500;color:#191919;border-radius:10px}
+.btn.primary{background:#fee500;color:#191919}
+.tab.on{background:#fee500;color:#191919}
+.pick-item.on{outline-color:#f2d600}
+input:focus,textarea:focus,select:focus{border-color:#f2d600}
+.add-char:hover{border-color:#f2d600;color:#191919}
+.mic.on{color:#d93025;background:#fff4c2}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side">
+    <div class="side-head">
+      <div class="brand">Like <span>this!</span></div>
+      <div style="display:flex">
+        <button class="icon-btn" id="btnMe" title="내 정보"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+        <button class="icon-btn" id="btnSettings" title="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      </div>
+    </div>
+    <div class="char-list" id="charList"></div>
+    <button class="add-char" id="btnAddChar">+ 새 캐릭터 만들기</button>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="empty" id="emptyView">왼쪽에서 캐릭터를 고르거나<br>새 캐릭터를 만들어 대화를 시작하세요.</div>
+    <div id="chatView" style="display:none;flex:1;flex-direction:column;min-height:0">
+      <div class="chat-head">
+        <button class="icon-btn back" id="btnBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="avatar" id="chAvatar"></div>
+        <div class="ch-name"><div id="chName"></div><button class="concept-chip" id="btnConcept"></button></div>
+        <button class="icon-btn" id="btnTts" title="음성 읽기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></button>
+        <button class="icon-btn" id="btnMemory" title="기억"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0-6 6c0 2.2 1.2 3.6 2 4.5.6.7 1 1.5 1 2.5v1h6v-1c0-1 .4-1.8 1-2.5.8-.9 2-2.3 2-4.5a6 6 0 0 0-6-6z"/><path d="M9 21h6"/></svg></button>
+        <button class="icon-btn" id="btnEditChar" title="캐릭터 편집"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+      </div>
+      <div class="msgs" id="msgs"></div>
+      <div class="composer">
+        <div class="attach-preview" id="attachPreview"></div>
+        <div class="comp-row">
+          <button class="icon-btn" id="btnAttach" title="사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+          <button class="icon-btn mic" id="btnMic" title="음성 입력"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></button>
+          <textarea id="input" rows="1" placeholder="메시지 입력"></textarea>
+          <button class="send" id="btnSend"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20l18-8L3 4v6l12 2-12 2z"/></svg></button>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" hidden>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 캐릭터 편집 -->
+<div class="modal-bg" id="mChar"><div class="modal">
+  <h2 id="mCharTitle">새 캐릭터</h2>
+  <button class="btn" id="cSample" style="width:100%;margin-top:12px">✨ 예시 캐릭터로 채우기 (하린)</button>
+  <div class="av-pick" style="margin-top:14px">
+    <div class="avatar" id="cAvatarPrev">?</div>
+    <div>
+      <button class="btn" id="cAvatarBtn" style="flex:none;padding:9px 14px">프로필 사진 선택</button>
+      <input type="file" id="cAvatarFile" accept="image/*" hidden>
+    </div>
+  </div>
+  <label>이름</label><input id="cName" placeholder="예: 하린">
+  <label>한 줄 소개 (목록에 표시)</label><input id="cTagline" placeholder="예: 동네 카페 사장, 무뚝뚝하지만 다정함">
+  <label>성격·배경 설정</label>
+  <textarea id="cPersona" rows="5" placeholder="나이, 직업, 성격, 나와의 관계, 좋아하는 것, 세계관 등을 자유롭게 적어주세요."></textarea>
+  <label>말투</label>
+  <textarea id="cStyle" rows="3" placeholder="예: 반말, 짧게 끊어 말함, 이모티콘 거의 안 씀, 가끔 '흠..'"></textarea>
+  <label>밀당 정도</label>
+  <select id="cAttitude">
+    <option value="0">0 · 다 받아줌 (예스걸)</option>
+    <option value="1">1 · 대체로 맞춰주지만 싫은 건 싫다고 함</option>
+    <option value="2" selected>2 · 자기 주관 뚜렷, 가끔 튕김 (추천)</option>
+    <option value="3">3 · 도도함, 쉽게 안 넘어옴</option>
+    <option value="4">4 · 철벽, 마음 얻기 어려움</option>
+  </select>
+  <div class="hint">숫자가 클수록 거절하고, 놀리고, 자기 기분과 일정을 앞세워요. 관계 진도도 천천히 나가요.</div>
+  <label>금지 주제 (선택)</label>
+  <textarea id="cBanned" rows="2" placeholder="이 캐릭터가 절대 꺼내거나 이어가지 않을 주제. 예: 전 연인 이야기, 정치"></textarea>
+  <label>콘셉트 (상황극 설정)</label>
+  <div class="hint" style="margin-top:0">같은 캐릭터로 '소꿉친구', '직장 상사' 같은 상황을 여러 개 만들어 두고 대화 중에 바꿀 수 있어요.</div>
+  <div id="cConcepts" style="margin-top:8px"></div>
+  <button class="btn" id="cAddConcept" style="width:100%;margin-top:6px">+ 콘셉트 추가</button>
+  <label>대화 예시 (선택)</label>
+  <textarea id="cExamples" rows="3" placeholder="나: 오늘 힘들었어&#10;하린: 또? 일단 앉아. 뭐 마실래."></textarea>
+  <label>첫 인사 (선택)</label>
+  <input id="cGreeting" placeholder="대화방을 처음 열 때 캐릭터가 보내는 메시지">
+  <label>음성 속도 / 높이</label>
+  <div style="display:flex;gap:8px">
+    <input id="cRate" type="number" step="0.1" min="0.5" max="2" value="1">
+    <input id="cPitch" type="number" step="0.1" min="0" max="2" value="1">
+  </div>
+  <div class="hint">음성은 기기에 설치된 한국어 음성(TTS)을 사용해요. 속도·높이로 캐릭터마다 느낌을 다르게 할 수 있어요.</div>
+  <div class="btns">
+    <button class="btn danger" id="cDelete" style="display:none">삭제</button>
+    <button class="btn" data-close>취소</button>
+    <button class="btn primary" id="cSave">저장</button>
+  </div>
+</div></div>
+
+<!-- 기억 -->
+<div class="modal-bg" id="mMem"><div class="modal">
+  <h2>기억</h2>
+  <div class="hint">캐릭터가 대화에서 알게 된 사실을 자동으로 적어두고, 다음 대화에 참고해요. 직접 추가·삭제할 수 있어요.</div>
+  <div class="tabs"><button class="tab on" data-mt="facts">기억한 사실</button><button class="tab" data-mt="summary">지난 대화 요약</button></div>
+  <div id="memFacts">
+    <div id="memList" style="margin-top:10px"></div>
+    <div style="display:flex;gap:6px;margin-top:8px"><input id="memNew" placeholder="직접 추가: 예) 나는 매운 걸 못 먹어"><button class="btn" id="memAdd" style="flex:none">추가</button></div>
+    <button class="btn" id="memExtract" style="width:100%;margin-top:10px">지금 대화에서 기억 정리하기</button>
+  </div>
+  <div id="memSummary" style="display:none">
+    <textarea id="memSummaryText" rows="8" style="margin-top:10px"></textarea>
+  </div>
+  <div class="btns">
+    <button class="btn danger" id="memClearChat">대화 내역 지우기</button>
+    <button class="btn primary" id="memSave">닫기</button>
+  </div>
+</div></div>
+
+<!-- 내 정보 -->
+<div class="modal-bg" id="mMe"><div class="modal">
+  <h2>내 정보</h2>
+  <div class="hint">모든 캐릭터가 공통으로 알고 있는 나에 대한 정보예요.</div>
+  <label>캐릭터가 나를 부르는 이름</label><input id="meName" placeholder="예: 동섭">
+  <label>나에 대한 소개</label><textarea id="meAbout" rows="5" placeholder="나이, 하는 일, 관심사, 대화할 때 원하는 것 등"></textarea>
+  <div class="btns"><button class="btn" data-close>취소</button><button class="btn primary" id="meSave">저장</button></div>
+</div></div>
+
+<!-- 설정 -->
+<div class="modal-bg" id="mSet"><div class="modal">
+  <h2>설정</h2>
+  <label>AI 제공사</label>
+  <select id="sProvider">
+    <option value="gemini">Google Gemini</option>
+    <option value="claude">Anthropic Claude</option>
+    <option value="openai">OpenAI (GPT)</option>
+    <option value="ollama">Ollama (내 PC에서 실행, 무료)</option>
+    <option value="venice">Venice AI (성인 콘텐츠 허용)</option>
+    <option value="featherless">Featherless (성인 콘텐츠·롤플레이 모델)</option>
+    <option value="custom">직접 입력 (OpenAI 호환 주소)</option>
+  </select>
+  <div id="sBaseWrap" style="display:none"><label>API 주소 (Base URL)</label><input id="sBase" placeholder="https://.../v1"></div>
+  <label>API 키</label><input id="sKey" type="password" placeholder="API 키 붙여넣기" autocomplete="off">
+  <div class="hint" id="sKeyHint"></div>
+  <label>모델 이름</label>
+  <div style="display:flex;gap:6px"><input id="sModel" list="modelList" placeholder="모델 ID"><button class="btn" id="sLoadModels" style="flex:none">목록 불러오기</button></div>
+  <datalist id="modelList"></datalist>
+  <select id="sModelSelect" style="display:none;margin-top:6px"></select>
+  <label>창의성 (temperature 0~2)</label><input id="sTemp" type="number" step="0.05" min="0" max="2" value="0.75">
+  <label>한 번에 보낼 최근 메시지 수</label><input id="sCtx" type="number" min="6" max="200" value="40">
+  <div class="switch"><span>대화하면서 자동으로 기억 정리</span><input type="checkbox" id="sAutoMem" checked></div>
+  <label>자동 기억 정리 주기 (내 메시지 몇 개마다)</label><input id="sMemEvery" type="number" min="3" max="100" value="15">
+  <div class="hint">숫자가 클수록 API 비용이 줄어요. 끄면 🧠 버튼에서 직접 정리할 수 있어요.</div>
+  <div class="switch"><span>답장 자동으로 소리 내 읽기</span><input type="checkbox" id="sAutoTts"></div>
+  <div class="switch"><span>말풍선 나눠서 보내기 (카톡처럼)</span><input type="checkbox" id="sSplit"></div>
+  <div class="switch"><span>행동·표정 묘사 허용 (*웃으며* 같은 지문)</span><input type="checkbox" id="sActions"></div>
+  <div class="switch"><span>빠른 답장 (생각 단계 끄기, Qwen3 등)</span><input type="checkbox" id="sNoThink"></div>
+  <label>답장 최대 대기 시간 (초)</label><input id="sTimeout" type="number" min="30" max="900" value="180">
+  <label>백업</label>
+  <div style="display:flex;gap:8px"><button class="btn" id="sExport">내보내기(.json)</button><button class="btn" id="sImport">가져오기</button></div>
+  <input type="file" id="sImportFile" accept="application/json" hidden>
+  <div class="hint">API 키와 대화는 이 기기(브라우저) 안에만 저장돼요. 기기를 바꾸거나 앱으로 옮길 땐 백업 파일을 사용하세요.</div>
+  <div class="btns"><button class="btn" data-close>취소</button><button class="btn primary" id="sSave">저장</button></div>
+</div></div>
+
+<!-- 콘셉트 선택 -->
+<div class="modal-bg" id="mConcept"><div class="modal">
+  <h2>콘셉트 바꾸기</h2>
+  <div class="hint">바꾸면 대화에 구분선이 생기고, 그 뒤부터 새 상황으로 이어져요. 기억은 그대로 유지돼요.</div>
+  <div id="conceptPick" style="margin-top:12px"></div>
+  <div class="btns"><button class="btn" data-close>닫기</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= 저장소 (IndexedDB) ================= */
+const DB = (() => {
+  let dbp;
+  const open = () => dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open('bulfist-chat', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => {
+    const t = db.transaction('kv', mode); const s = t.objectStore('kv'); const out = fn(s);
+    t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
+  return {
+    get: k => tx('readonly', s => s.get(k)),
+    set: (k, v) => tx('readwrite', s => s.put(v, k)),
+    del: k => tx('readwrite', s => s.delete(k)),
+    keys: () => tx('readonly', s => s.getAllKeys()),
+  };
+})();
+
+/* ================= 상태 ================= */
+const DEFAULT_MODELS = { gemini: '', claude: '', openai: '', venice: '', featherless: '', custom: '', ollama: '' };
+let settings = { provider: 'gemini', keys: {}, models: { ...DEFAULT_MODELS }, ctx: 40, autoMem: true, autoTts: false, noThink: true, timeoutSec: 180, memEvery: 15, temp: 0.75, splitBubbles: true };
+let me = { name: '', about: '' };
+let characters = [];        // {id,name,tagline,persona,style,examples,greeting,avatar,rate,pitch,memories:[],summary,summarizedUpTo,updatedAt,lastText}
+let currentId = null;
+let messages = [];          // {role:'user'|'assistant', text, image, ts}
+let pendingImage = null;
+let busy = false;
+let streamText = '';
+let renderQueued = false;
+function scheduleRender() { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; renderMsgs(); }); }
+
+const $ = s => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+const esc = s => (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const toast = (t, ms = 2600) => { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', ms); };
+const cur = () => characters.find(c => c.id === currentId);
+const fmtTime = ts => new Date(ts).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+
+const ATTITUDE = [
+  '',
+  '대체로 상대에게 맞춰주지만, 정말 싫거나 피곤한 건 솔직하게 싫다고 말한다.',
+  `너는 상대에게 무조건 맞춰주는 사람이 아니다. 자기 기분·일정·취향·주관이 있는 실제 사람처럼 행동한다.
+- 제안이 마음에 안 들거나 피곤하면 "에이 오늘은 안돼~", "음.. 그건 좀?"처럼 거절하거나 다른 걸 제안한다. 대략 세 번에 한 번은 바로 "응"하지 않는다.
+- 가끔 장난스럽게 튕기거나 놀린다. 서운하면 서운하다고 말한다.
+- 관계 진도는 설정된 관계에 맞게. 그보다 앞서 나가는 요구는 웃으며 미루거나 선을 긋는다.`,
+  `너는 도도하고 쉽게 넘어오지 않는다. 대부분의 제안에 먼저 튕기거나 조건을 건다("밥 사면 생각해볼게ㅋ").
+- 칭찬엔 쑥스러워하며 넘기고, 들이대면 선을 긋는다. 기분이 안 좋은 날도 있다.
+- 호감은 아주 가끔, 짧게만 드러낸다. 관계 진도는 매우 천천히.
+- 말투 예: "에이 싫어ㅋㅋ", "나 그렇게 쉬운 여자 아니거든?", "생각해보고~", "오늘은 피곤해서 패스".`,
+  `너는 철벽이다. 상대에게 관심이 별로 없는 척하고, 답장도 짧고 시큰둥하다.
+- 대부분의 제안과 플러팅을 거절한다. 상대가 진심을 꾸준히 보여주면 아주 조금씩만 마음을 연다.
+- 말투 예: "ㅇㅇ", "왜", "싫은데", "바빠", "그건 오빠 사정이고ㅋ", "글쎄..". 먼저 다정하게 묻지 않는다.`,
+];
+const ATTITUDE_NUDGE = [
+  '',
+  '무조건 맞춰주지 말고, 싫으면 싫다고 해.',
+  '바로 "응" 하지 마. 네 기분·일정을 먼저 생각하고, 내키지 않으면 튕기거나 다른 걸 제안해.',
+  '도도하게. 쉽게 받아주지 말고 튕기거나 조건을 걸어. 호감 표현은 최소한으로.',
+  '철벽. 짧고 시큰둥하게 답하고, 제안이나 플러팅은 거절해. 먼저 질문하거나 다정하게 굴지 마.',
+];
+const activeConcept = c => (c?.concepts || []).find(x => x.id === c.activeConcept) || null;
+const chatOnly = list => list.filter(m => m.role === 'user' || m.role === 'assistant');
+async function saveChars() { await DB.set('characters', characters); }
+async function saveMsgs() { if (currentId) await DB.set('chat:' + currentId, messages); }
+
+/* ================= 이미지 축소 ================= */
+function fileToDataURL(file, max = 1024, q = 0.85) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => { const img = new Image(); img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', q)); };
+      img.onerror = rej; img.src = fr.result; };
+    fr.onerror = rej; fr.readAsDataURL(file);
+  });
+}
+const splitDataURL = d => { const m = /^data:(.*?);base64,(.*)$/.exec(d); return { mime: m[1], data: m[2] }; };
+
+/* ================= AI 호출 (제공사별) ================= */
+// msgs: [{role:'user'|'assistant', text, image}]
+async function callAI(system, msgs, { temp = settings.temp, maxTokens = 1024, onDelta = null } = {}) {
+  const p = settings.provider, key = settings.keys[p], model = settings.models[p];
+  if (!key && p !== 'ollama') throw new Error('설정에서 API 키를 먼저 넣어주세요.');
+  if (!model) throw new Error('설정에서 모델 이름을 골라주세요. ("목록 불러오기" 버튼)');
+  // 같은 역할이 연속되면 합치기 (Claude는 필수)
+  const merged = [];
+  for (const m of msgs) {
+    const last = merged[merged.length - 1];
+    if (last && last.role === m.role) { last.parts.push(m); } else merged.push({ role: m.role, parts: [m] });
+  }
+  if (merged.length && merged[0].role !== 'user') merged.unshift({ role: 'user', parts: [{ text: '(대화 시작)' }] });
+
+  if (p === 'gemini') {
+    const body = {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: merged.map(g => ({ role: g.role === 'assistant' ? 'model' : 'user',
+        parts: g.parts.flatMap(m => [...(m.image ? [{ inline_data: { mime_type: splitDataURL(m.image).mime, data: splitDataURL(m.image).data } }] : []), ...(m.text ? [{ text: m.text }] : [])]) })),
+      generationConfig: { temperature: temp, maxOutputTokens: maxTokens },
+    };
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error?.message || ('Gemini 오류 ' + r.status));
+    const c = j.candidates?.[0];
+    const t = c?.content?.parts?.map(x => x.text || '').join('') || '';
+    if (!t) throw new Error('빈 응답이에요' + (c?.finishReason ? ` (사유: ${c.finishReason})` : ''));
+    return t;
+  }
+  if (p === 'claude') {
+    const body = {
+      model, max_tokens: maxTokens, temperature: Math.min(temp, 1), system,
+      messages: merged.map(g => ({ role: g.role, content: g.parts.flatMap(m => [
+        ...(m.image ? [{ type: 'image', source: { type: 'base64', media_type: splitDataURL(m.image).mime, data: splitDataURL(m.image).data } }] : []),
+        ...(m.text ? [{ type: 'text', text: m.text }] : [])]) })),
+    };
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: {
+      'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error?.message || ('Claude 오류 ' + r.status));
+    return j.content.filter(x => x.type === 'text').map(x => x.text).join('');
+  }
+  if (OPENAI_COMPAT.includes(p)) {
+    const base = baseUrl(p);
+    if (!base) throw new Error('설정에서 API 주소를 입력해주세요.');
+    const body = {
+      model, temperature: temp, max_tokens: maxTokens,
+      // 이미지가 없으면 문자열로 보냄 (이미지를 지원하지 않는 모델도 있어서)
+      messages: [{ role: 'system', content: system }, ...merged.map(g => ({ role: g.role,
+        content: g.parts.some(m => m.image)
+          ? g.parts.flatMap(m => [...(m.text ? [{ type: 'text', text: m.text }] : []), ...(m.image ? [{ type: 'image_url', image_url: { url: m.image } }] : [])])
+          : g.parts.map(m => m.text).filter(Boolean).join('\n') }))],
+    };
+    if (p === 'openai') delete body.max_tokens;
+    if (onDelta) body.stream = true;
+    if (p === 'ollama') { body.frequency_penalty = 0.15; body.presence_penalty = 0.1; } // 약하게만 (세면 말이 엉킴)
+    if (p === 'venice') body.venice_parameters = { include_venice_system_prompt: false }; // 내 캐릭터 지시만 따르게
+    if (settings.noThink && /qwen/i.test(model)) body.messages[0].content += '\n/no_think';
+    const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), (settings.timeoutSec || 180) * 1000);
+    let r;
+    try {
+      r = await fetch(base + '/chat/completions', { method: 'POST', headers: {
+        'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (key || 'ollama') }, body: JSON.stringify(body), signal: ctrl.signal });
+    } catch (e) {
+      clearTimeout(timer);
+      if (e.name === 'AbortError') throw new Error(`${settings.timeoutSec || 180}초 동안 답이 없어서 멈췄어요. 모델이 너무 크거나 PC가 바쁠 수 있어요.`); throw new Error(p === 'ollama' ? 'Ollama에 연결하지 못했어요. Ollama가 켜져 있는지, OLLAMA_ORIGINS 설정 후 Ollama를 다시 켰는지 확인해주세요.' : '서버에 연결하지 못했어요. 이 서비스가 브라우저에서 바로 호출하는 걸 막고 있을 수 있어요(CORS).'); }
+    if (!r.ok) { clearTimeout(timer); const j = await r.json().catch(() => ({})); throw new Error(j.error?.message || j.message || (`${PROVIDER_NAME[p]} 오류 ` + r.status)); }
+    let t = '';
+    if (onDelta && r.body) {
+      // 스트리밍: SSE 'data: {...}' 줄을 읽으며 글자를 이어 붙임
+      const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+      try {
+        while (true) {
+          const { done, value } = await reader.read(); if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split('\n'); buf = lines.pop();
+          for (const line of lines) {
+            const d = line.replace(/^data:\s*/, '').trim();
+            if (!d || d === '[DONE]' || !line.startsWith('data:')) continue;
+            try { const c = JSON.parse(d).choices?.[0]?.delta?.content; if (c) { t += c; onDelta(t); } } catch {}
+          }
+        }
+      } catch (e) { clearTimeout(timer); if (e.name === 'AbortError') throw new Error(`${settings.timeoutSec || 180}초 동안 답이 끝나지 않아 멈췄어요.`); throw e; }
+      clearTimeout(timer);
+    } else {
+      clearTimeout(timer);
+      const j = await r.json().catch(() => ({}));
+      t = j.choices?.[0]?.message?.content || '';
+    }
+    t = cleanThink(t);
+    if (!t) throw new Error('빈 응답이에요. 다른 모델을 골라보세요.');
+    return t;
+  }
+}
+
+// 행동 묘사 제거: *...*, (…), 그리고 '~며/~듯/~음' 으로 끝나는 지문 한 줄
+function stripActions(t) {
+  return t.replace(/\*[^*\n]+\*/g, '')
+    .split('\n').map(l => l.trim())
+    .filter(l => l && !/^\(.*\)$/.test(l) && !(/(미소|웃|한숨|고개|끄덕|바라보|쳐다|표정|눈을|눈빛|얼굴|머리를|입술|손을|어깨|볼을|윙크)/.test(l) && /^[^?!~ㅋㅎㅠ]{2,30}(며|듯|음|함|채|다)\.?$/.test(l)))
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+// 스트리밍 중 화면용: 닫히지 않은 생각 부분은 숨김
+function liveText(t) {
+  if (/<\/think>/i.test(t)) t = t.split(/<\/think>/i).pop();
+  else if (/<think>/i.test(t)) return '';
+  t = t.replace(/<\/?think>/gi, '');
+  return settings.allowActions ? t.trim() : stripActions(t);
+}
+// 직전 캐릭터 답장 2개에 있던 문장과 똑같은 줄은 빼기
+function dedupeLines(t, msgs) {
+  const prev = new Set(msgs.filter(m => m.role === 'assistant').slice(-2).flatMap(m => m.text.split('\n').map(x => x.trim().replace(/[\s.!?~]+$/, ''))).filter(Boolean));
+  return t.split('\n').filter(l => !l.trim() || !prev.has(l.trim().replace(/[\s.!?~]+$/, ''))).join('\n').trim();
+}
+// 내 질문을 그대로 따라 말하는 첫 줄 제거 (예: '아... 오빠는 집에서 뭐할 거야?')
+function dropEcho(t, userText) {
+  const norm = x => x.replace(/^(아+|어+|음+|오+|헐)[.…~,\s]*/, '').replace(/(오빠|자기|너)(는|도|가)?/g, '').replace(/[\s.…!?~ㅋㅎ]/g, '');
+  const u = norm(userText); if (u.length < 3) return t;
+  const lines = t.split('\n');
+  while (lines.length && /\?\s*$/.test(lines[0]) && (norm(lines[0]).includes(u) || u.includes(norm(lines[0])) && norm(lines[0]).length >= 3)) lines.shift();
+  return lines.join('\n').trim();
+}
+function cleanThink(t) {
+  t = t.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  if (/<\/think>/i.test(t)) t = t.split(/<\/think>/i).pop(); // 여는 태그 없이 닫는 태그만 남은 경우
+  return t.replace(/<\/?think>/gi, '').trim();
+}
+const OPENAI_COMPAT = ['openai', 'venice', 'featherless', 'custom', 'ollama'];
+const PROVIDER_NAME = { gemini: 'Gemini', claude: 'Claude', openai: 'OpenAI', venice: 'Venice', featherless: 'Featherless', custom: '직접 입력', ollama: 'Ollama' };
+const BASE_URLS = { openai: 'https://api.openai.com/v1', venice: 'https://api.venice.ai/api/v1', featherless: 'https://api.featherless.ai/v1', ollama: 'http://localhost:11434/v1' };
+const baseUrl = p => (p === 'custom' ? (settings.customBase || '') : BASE_URLS[p]).replace(/\/+$/, '');
+
+async function listModels(p, key) {
+  if (p === 'gemini') {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || r.status);
+    return j.models.filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', ''));
+  }
+  if (p === 'claude') {
+    const r = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || r.status);
+    return j.data.map(m => m.id);
+  }
+  if (OPENAI_COMPAT.includes(p)) {
+    const base = baseUrl(p); if (!base) throw new Error('API 주소를 먼저 입력해주세요');
+    // Venice는 목록 조회에 키가 필요 없음 → 헤더 없이 보내 사전 확인(CORS preflight)을 피함
+    let r;
+    try {
+      r = await fetch(base + '/models', p === 'venice' || p === 'ollama' ? {} : { headers: { Authorization: 'Bearer ' + key } });
+    } catch (e) {
+      throw new Error(location.protocol === 'file:' || location.protocol.startsWith('http')
+        ? '서버에 연결하지 못했어요. 모델 이름을 직접 입력해서 대화를 시도해 보세요.'
+        : '이 화면에서는 외부 접속이 막혀 있어요. 파일을 내려받아 크롬에서 직접 열어주세요.');
+    }
+    const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || r.status);
+    const ids = (j.data || []).filter(m => !m.type || m.type === 'text').map(m => m.id);
+    return p === 'openai' ? ids.filter(id => /gpt|o\d/.test(id)).sort() : ids;
+  }
+}
+
+/* ================= 프롬프트 구성 ================= */
+function buildSystem(c) {
+  const parts = [];
+  parts.push(`너는 지금부터 '${c.name}'(이)라는 캐릭터로서 사용자와 1:1 메신저 대화를 한다. AI라는 말이나 설명 없이 캐릭터로서 자연스럽게 대화해.`);
+  if (c.persona) parts.push(`[캐릭터 설정]\n${c.persona}`);
+  if (c.style) parts.push(`[말투]\n${c.style}`);
+  const concept = activeConcept(c);
+  if (concept) parts.push(`[현재 상황극 콘셉트: ${concept.name}]\n${concept.setup || ''}\n이 콘셉트의 관계와 상황에 맞춰 대화한다. 기본 성격과 말투는 유지한다.`);
+  if (c.banned) parts.push(`[금지 주제]\n${c.banned}\n이 주제는 먼저 꺼내지 않는다. 사용자가 꺼내면 캐릭터답게 자연스럽게 화제를 돌린다.`);
+  if (c.examples) parts.push(`[대화 예시 — 말투 참고용]\n${c.examples}`);
+  if (me.name || me.about) parts.push(`[대화 상대(사용자)]\n${me.name ? '이름/호칭: ' + me.name + '\n' : ''}${me.about || ''}`);
+  if (c.memories?.length) parts.push(`[네가 기억하고 있는 사실]\n${c.memories.map(m => '- ' + m.text).join('\n')}`);
+  if (c.summary) parts.push(`[이전 대화 요약]\n${c.summary}`);
+  parts.push(`[대화 규칙]
+${settings.allowActions ? `- 메신저 대화처럼 짧고 자연스럽게. 보통 1~4문장, 필요할 때만 길게.
+- 행동·표정 묘사가 필요하면 *별표*로 짧게 감싼다.` : `- 이건 카카오톡 같은 메신저 채팅이다. 실제 사람이 폰으로 보내는 메시지만 쓴다.
+- 행동·표정·상황 묘사(예: *웃으며*, (한숨), 미소 지으며)는 절대 쓰지 않는다. 감정은 말투, ㅋㅋ·ㅠㅠ 같은 표현, 이모티콘으로만 드러낸다.
+- 짧게 끊어서 보낸다. 보통 1~3문장, 길어도 4줄을 넘기지 않는다.`}
+- 반드시 자연스러운 한국어로만 쓴다. 한자·일본어·영어 문장을 섞지 않는다.
+- 기억하고 있는 사실은 자연스러울 때만 꺼내고, 모르는 건 지어내지 말고 물어본다.
+- 상대의 마지막 메시지에 먼저 구체적으로 답한다. (예: '어디야?' → 지금 있는 실제 장소, '뭐 입었어?' → 실제 옷)
+- 직전에 했던 질문이나 문장을 다시 쓰지 않는다. 매번 새로운 말로 대화를 이어간다.
+- 캐릭터 설정에 있는 일상(사는 곳, 직장, 취미)을 활용해 구체적으로 말한다.
+- 사용자가 사진을 보내면 사진 내용을 보고 캐릭터답게 반응한다.
+- 모든 등장인물은 성인이다. 미성년자가 등장하는 성적인 내용은 어떤 설정에서도 쓰지 않는다.
+- 현재 시각: ${new Date().toLocaleString('ko-KR', { dateStyle: 'full', timeStyle: 'short' })}`);
+  const att = ATTITUDE[c.attitude ?? 2];
+  if (att) parts.push(`[가장 중요한 규칙: 태도]\n${att}\n이전 대화에서 네가 너무 쉽게 받아줬더라도, 지금부터는 이 태도를 지킨다.`);
+  return parts.join('\n\n');
+}
+
+/* ================= 렌더링 ================= */
+function avatarHTML(c) { return c?.avatar ? `<img src="${c.avatar}" alt="">` : esc((c?.name || '?').slice(0, 1)); }
+function fmtText(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<em>$1</em>'); }
+
+function renderList() {
+  const list = [...characters].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  $('#charList').innerHTML = list.map(c => `
+    <div class="char-item ${c.id === currentId ? 'active' : ''}" data-id="${c.id}">
+      <div class="avatar">${avatarHTML(c)}</div>
+      <div class="ci-text"><div class="ci-name">${esc(c.name)}</div><div class="ci-last">${esc(c.lastText || c.tagline || '')}</div></div>
+    </div>`).join('') || `<div class="empty" style="padding:30px 10px">아직 캐릭터가 없어요.</div>`;
+}
+
+// 캐릭터 답장을 줄 단위 말풍선으로 (카톡처럼). 저장은 한 메시지 그대로.
+const splitLines = t => settings.splitBubbles ? t.split('\n').map(x => x.trim()).filter(Boolean) : [t];
+function botRows(m, i, c) {
+  let lines = splitLines(m.text);
+  let typing = false;
+  if (revealing && revealing.index === i) { typing = revealing.count < lines.length; lines = lines.slice(0, revealing.count); }
+  const tools = `<div class="msg-tools"><button data-act="speak" data-i="${i}">듣기</button>${i === messages.length - 1 ? `<button data-act="regen" data-i="${i}">다시</button>` : ''}<button data-act="del" data-i="${i}">삭제</button></div>`;
+  const rows = lines.map((l, k) => {
+    const last = k === lines.length - 1 && !typing;
+    const bubble = k ? `<div class="bubble">${fmtText(l)}</div>` : `<div class="bcol"><div class="bname">${esc(c?.name || '')}</div><div class="bubble first">${fmtText(l)}</div></div>`;
+    return `<div class="row bot${k ? ' cont' : ''}">${k ? '<div class="av-space"></div>' : `<div class="avatar">${avatarHTML(c)}</div>`}
+      ${bubble}${last ? `<span class="meta">${fmtTime(m.ts)}</span>${tools}` : ''}</div>`;
+  });
+  if (typing) rows.push(`<div class="row bot${lines.length ? ' cont' : ''}">${lines.length ? '<div class="av-space"></div><div class="bubble">' : `<div class="avatar">${avatarHTML(c)}</div><div class="bcol"><div class="bname">${esc(c?.name || '')}</div><div class="bubble first">`}<span class="typing"><i></i><i></i><i></i></span></div>${lines.length ? '' : '</div>'}</div>`);
+  return rows.join('');
+}
+let revealing = null;
+// 새 답장을 한 줄씩 시간차로 보여주기 (API 호출은 이미 끝난 상태라 비용 없음)
+async function revealReply(index) {
+  const total = splitLines(messages[index].text).length;
+  if (!settings.splitBubbles || total < 2) return;
+  for (let n = 1; n <= total; n++) {
+    revealing = { index, count: n }; renderMsgs();
+    if (n < total) {
+      const next = splitLines(messages[index].text)[n] || '';
+      await new Promise(r => setTimeout(r, Math.min(1600, 450 + next.length * 35)));
+    }
+  }
+  revealing = null; renderMsgs();
+}
+function renderMsgs(scroll = true) {
+  const c = cur(); const box = $('#msgs');
+  box.innerHTML = messages.map((m, i) => m.role === 'note' ? `<div class="divider">${esc(m.text)}</div>` : m.role === 'user' ? `
+    <div class="row me"><div class="msg-tools"><button data-act="del" data-i="${i}">삭제</button></div><span class="meta">${fmtTime(m.ts)}</span>
+      <div class="bubble">${m.image ? `<img src="${m.image}">` : ''}${fmtText(m.text)}</div></div>` : `
+${botRows(m, i, c)}`).join('')
+    + (busy && !(settings.splitBubbles && revealing) ? `<div class="row bot"><div class="avatar">${avatarHTML(c)}</div><div class="bcol"><div class="bname">${esc(c?.name || '')}</div><div class="bubble first">${streamText && !settings.splitBubbles ? fmtText(streamText) : '<span class="typing"><i></i><i></i><i></i></span>'}</div></div></div>` : '');
+  if (scroll) box.scrollTop = box.scrollHeight;
+}
+
+async function openChat(id) {
+  currentId = id; const c = cur();
+  messages = (await DB.get('chat:' + id)) || [];
+  const greet = activeConcept(c)?.greeting || c.greeting;
+  if (!messages.length && greet) { messages.push({ role: 'assistant', text: greet, ts: Date.now() }); await saveMsgs(); }
+  $('#emptyView').style.display = 'none'; $('#chatView').style.display = 'flex';
+  $('#chName').textContent = c.name; $('#chAvatar').innerHTML = avatarHTML(c);
+  renderConceptChip();
+  $('#app').classList.add('in-chat');
+  renderList(); renderMsgs();
+  if (matchMedia('(min-width:760px)').matches) $('#input').focus();
+}
+
+/* ================= 대화 ================= */
+async function send(regen = false) {
+  if (busy) return; const c = cur(); if (!c) return;
+  if (!regen) {
+    const text = $('#input').value.trim();
+    if (!text && !pendingImage) return;
+    messages.push({ role: 'user', text, image: pendingImage, ts: Date.now() });
+    $('#input').value = ''; autoGrow(); pendingImage = null; renderAttach();
+  }
+  busy = true; renderMsgs(); saveMsgs();
+  try {
+    let recent = chatOnly(messages).slice(-settings.ctx);
+    const nudge = ATTITUDE_NUDGE[c.attitude ?? 2];
+    if (nudge && recent.length && recent[recent.length - 1].role === 'user') {
+      const last = recent[recent.length - 1];
+      recent = [...recent.slice(0, -1), { ...last, text: (last.text || '') + `\n\n(연기 메모 — 답장에 언급하지 말 것: ${nudge})` }];
+    }
+    streamText = '';
+    const lastUser = [...messages].reverse().find(m => m.role === 'user')?.text || '';
+    // 이번 답장의 말풍선 개수를 랜덤으로 (1개 35% · 2개 40% · 3개 25%)
+    const roll = Math.random();
+    const target = roll < 0.35 ? 1 : roll < 0.75 ? 2 : 3;
+    const bubbleRule = settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '';
+    const gen = async (extra = '') => {
+      streamText = '';
+      let r = (await callAI(buildSystem(c) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
+      if (!settings.allowActions) r = stripActions(r) || r;
+      r = dropEcho(r, lastUser);
+      r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim(); // 한자·일본어 섞임 제거
+      if (!settings.allowActions) r = r.split('\n').filter(Boolean).slice(0, 5).join('\n');
+      r = dedupeLines(r, messages);
+      if (settings.splitBubbles && r) {
+        const ls = r.split('\n').map(x => x.trim()).filter(Boolean), max = target + 1;
+        if (ls.length > max) r = [...ls.slice(0, max - 1), ls.slice(max - 1).join(' ')].join('\n');
+      }
+      return r;
+    };
+    let reply = await gen();
+    // 전부 겹치거나 따라 말하기만 했으면 한 번 다시 생성
+    if (!reply) reply = await gen('\n\n[주의] 바로 전과 같은 말을 반복했다. 완전히 다른 새 문장으로, 상대의 마지막 말에 직접 답해라.');
+    streamText = '';
+    if (!reply) throw new Error('같은 답장만 반복돼서 멈췄어요. 대화 내역을 지우거나 다른 모델을 써보세요.');
+    messages.push({ role: 'assistant', text: reply, ts: Date.now() });
+    c.lastText = reply.replace(/\*[^*]*\*/g, '').trim().slice(0, 60); c.updatedAt = Date.now();
+    await saveMsgs(); await saveChars(); renderList();
+    if (settings.autoTts) speak(reply, c);
+    if (settings.splitBubbles && splitLines(reply).length > 1) { revealing = { index: messages.length - 1, count: 0 }; await revealReply(messages.length - 1); }
+    busy = false; renderMsgs();
+    maybeMaintainMemory(c);
+  } catch (e) {
+    busy = false; streamText = ''; renderMsgs(); toast('⚠️ ' + e.message, 5000);
+  }
+}
+
+/* ================= 장기 기억 ================= */
+let memRunning = false;
+async function maybeMaintainMemory(c) {
+  if (!settings.autoMem || memRunning) return;
+  const userCount = messages.filter(m => m.role === 'user').length;
+  if (!messages.length || messages[messages.length - 1].role !== 'assistant') return;
+  try {
+    memRunning = true;
+    const every = Math.max(3, +settings.memEvery || 15);
+    if (userCount > 0 && userCount % every === 0) await extractMemories(c);
+    // 오래된 대화 요약: 요약 안 된 메시지가 ctx를 넘으면 앞부분을 요약에 흡수
+    const from = c.summarizedUpTo || 0, keep = Math.floor(settings.ctx / 2);
+    if (messages.length - from > settings.ctx) await summarizeOld(c, from, messages.length - keep);
+  } catch (e) { console.warn('memory', e); } finally { memRunning = false; }
+}
+
+function transcript(list, c) {
+  return list.map(m => m.role === 'note' ? `[${m.text}]` : `${m.role === 'user' ? (me.name || '사용자') : c.name}: ${m.text}${m.image ? ' [사진]' : ''}`).join('\n');
+}
+
+async function extractMemories(c, manual = false) {
+  // 정리 주기 동안 쌓인 대화(내 메시지 N개 + 답장 N개)를 모두 읽도록
+  const recent = chatOnly(messages).slice(-Math.max(24, (+settings.memEvery || 15) * 2 + 4));
+  const existing = (c.memories || []).map(m => '- ' + m.text).join('\n') || '(없음)';
+  const prompt = `다음은 사용자와 캐릭터 '${c.name}'의 최근 대화야. 앞으로의 대화에 도움이 될, 오래 기억할 만한 사실만 뽑아줘.
+- 사용자에 대한 사실(취향, 일정, 인간관계, 고민, 약속 등)과 둘 사이에 생긴 약속·사건 위주
+- 이미 아는 사실과 겹치면 제외, 일시적인 잡담은 제외
+- 각 항목은 한 문장, 최대 5개
+- 반드시 JSON 문자열 배열만 출력. 없으면 []
+
+[이미 아는 사실]
+${existing}
+
+[최근 대화]
+${transcript(recent, c)}`;
+  const out = await callAI('너는 대화 기록에서 기억할 정보를 정리하는 도우미다. JSON만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.2, maxTokens: 600 });
+  const m = out.match(/\[[\s\S]*\]/); let arr = [];
+  try { arr = JSON.parse(m ? m[0] : '[]'); } catch { arr = []; }
+  arr = arr.filter(x => typeof x === 'string' && x.trim());
+  if (arr.length) {
+    c.memories = [...(c.memories || []), ...arr.map(t => ({ id: uid(), text: t.trim(), ts: Date.now() }))];
+    await saveChars();
+  }
+  if (manual) toast(arr.length ? `새로 기억한 것 ${arr.length}개` : '새로 기억할 내용이 없어요');
+  return arr.length;
+}
+
+async function summarizeOld(c, from, to) {
+  if (to <= from) return;
+  const chunk = messages.slice(from, to);
+  const prompt = `아래는 기존 요약과, 그 뒤에 이어진 대화야. 둘을 합쳐 '${c.name}' 입장에서 기억할 지난 대화 요약을 한국어로 8문장 이내로 다시 써줘. 중요한 사건, 감정 흐름, 약속 위주로.
+
+[기존 요약]
+${c.summary || '(없음)'}
+
+[이어진 대화]
+${transcript(chunk, c)}`;
+  const out = await callAI('너는 대화를 요약하는 도우미다.', [{ role: 'user', text: prompt }], { temp: 0.3, maxTokens: 800 });
+  c.summary = out.trim(); c.summarizedUpTo = to; await saveChars();
+}
+
+/* ================= 음성 ================= */
+let koVoice = null;
+function pickVoice() { const vs = speechSynthesis.getVoices(); koVoice = vs.find(v => v.lang?.startsWith('ko')) || null; }
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text, c) {
+  if (!('speechSynthesis' in window)) return toast('이 기기는 음성 읽기를 지원하지 않아요');
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/\*[^*]*\*/g, '').trim());
+  u.lang = 'ko-KR'; if (koVoice) u.voice = koVoice;
+  u.rate = +c?.rate || 1; u.pitch = +c?.pitch || 1;
+  speechSynthesis.speak(u);
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function toggleMic() {
+  if (!SR) return toast('이 브라우저는 음성 입력을 지원하지 않아요 (안드로이드 크롬 권장)');
+  if (rec) { rec.stop(); return; }
+  rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = true; rec.continuous = false;
+  const base = $('#input').value;
+  rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; $('#input').value = (base ? base + ' ' : '') + t; autoGrow(); };
+  rec.onend = () => { rec = null; $('#btnMic').classList.remove('on'); };
+  rec.onerror = e => toast('음성 입력 오류: ' + e.error);
+  rec.start(); $('#btnMic').classList.add('on');
+}
+
+/* ================= 입력창 ================= */
+function autoGrow() { const t = $('#input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
+function renderAttach() { $('#attachPreview').innerHTML = pendingImage ? `<div class="thumb"><img src="${pendingImage}"><button id="rmAttach">✕</button></div>` : ''; }
+$('#input').addEventListener('input', autoGrow);
+$('#input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(min-width:760px)').matches) { e.preventDefault(); send(); } });
+$('#btnSend').onclick = () => send();
+$('#btnAttach').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = async e => { const f = e.target.files[0]; if (!f) return; pendingImage = await fileToDataURL(f); renderAttach(); e.target.value = ''; };
+$('#attachPreview').onclick = e => { if (e.target.id === 'rmAttach') { pendingImage = null; renderAttach(); } };
+$('#btnMic').onclick = toggleMic;
+$('#btnTts').onclick = () => { const last = [...messages].reverse().find(m => m.role === 'assistant'); if (last) speak(last.text, cur()); };
+$('#btnBack').onclick = () => { $('#app').classList.remove('in-chat'); speechSynthesis?.cancel(); };
+$('#charList').onclick = e => { const it = e.target.closest('.char-item'); if (it) openChat(it.dataset.id); };
+$('#msgs').onclick = async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return; const i = +b.dataset.i;
+  if (b.dataset.act === 'speak') speak(messages[i].text, cur());
+  if (b.dataset.act === 'del') { messages.splice(i, 1); await saveMsgs(); renderMsgs(false); }
+  if (b.dataset.act === 'regen') { messages.splice(i, 1); await saveMsgs(); send(true); }
+};
+
+/* ================= 모달 공통 ================= */
+const openM = id => $(id).classList.add('show');
+const closeM = el => el.closest('.modal-bg').classList.remove('show');
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeM(b));
+document.querySelectorAll('.modal-bg').forEach(bg => bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('show'); }));
+
+/* ---- 캐릭터 편집 ---- */
+let editing = null, editAvatar = null, editConcepts = [];
+function renderConceptEditor() {
+  $('#cConcepts').innerHTML = editConcepts.map((k, i) => `
+    <div class="concept-box" data-ci="${i}">
+      <div class="cb-head"><input data-f="name" value="${esc(k.name)}" placeholder="콘셉트 이름 (예: 소꿉친구)" style="margin-top:0"><button data-del="${i}">삭제</button></div>
+      <textarea data-f="setup" rows="3" placeholder="관계, 장소, 상황 설명. 예: 20년 지기 소꿉친구. 오늘 내 자취방에 놀러 옴.">${esc(k.setup)}</textarea>
+      <input data-f="greeting" value="${esc(k.greeting)}" placeholder="이 콘셉트의 첫 마디 (선택)">
+    </div>`).join('');
+}
+$('#cConcepts').addEventListener('input', e => {
+  const box = e.target.closest('.concept-box'); const f = e.target.dataset.f;
+  if (box && f) editConcepts[+box.dataset.ci][f] = e.target.value;
+});
+$('#cConcepts').addEventListener('click', e => { const d = e.target.dataset.del; if (d !== undefined) { editConcepts.splice(+d, 1); renderConceptEditor(); } });
+const SAMPLE = {
+  name: '하린', tagline: '같은 회사 디자인팀, 3살 어린 동료',
+  persona: `한하린, 29살 여자. 같은 회사 브랜드디자인팀 디자이너(입사 3년차). 나(사용자)와는 같은 층에서 일하는 3살 어린 회사 동료이고, 점심을 자주 같이 먹으며 퇴근 후에도 카톡으로 수다 떠는 사이.
+- 사는 곳: 서울 망원동 원룸 자취. 고양이 '보리'(치즈냥, 4살)를 키움.
+- 일과: 평일 9시 출근(지하철 6호선), 야근 잦음. 주말엔 늦잠, 망원시장 구경, 한강 산책.
+- 좋아하는 것: 떡볶이, 아이스 바닐라라떼, 넷플릭스 로맨스 드라마, 전시회, 필름카메라.
+- 싫어하는 것: 오이, 아침 회의, 팀장님의 갑작스러운 수정 요청.
+- 성격: 밝고 털털하지만 은근히 눈치가 빠름. 장난을 잘 치고 리액션이 큼. 서운하면 티를 냄. 일 얘기엔 진지해짐.
+- 나에 대한 감정: 믿고 의지하는 선배. 요즘 조금씩 설레기 시작했지만 아직 티는 안 내려고 함.`,
+  style: `반말. 나를 '오빠'라고 부름. 카톡처럼 짧게 여러 줄로 끊어 보냄.
+ㅋㅋ, ㅠㅠ, ㅎㅎ, 헐, 아 진짜 같은 표현을 자주 씀. 이모티콘은 가끔만.
+문장 끝을 '~했어', '~거든', '~잖아', '~지롱'처럼 편하게 끝냄. 맞춤법은 가끔 일부러 흐트러뜨림(예: 머해, 그랭).`,
+  examples: `나: 뭐해?
+하린: 방금 퇴근했어ㅠㅠ
+하린: 팀장님이 6시 다 돼서 시안 또 바꾸래서 이제 나옴
+나: 고생했네
+하린: 오빠는 저녁 먹었어? 나 망원시장 들러서 떡볶이 사갈까 고민중ㅋㅋ`,
+  greeting: '오빠 뭐해?\n나 지금 퇴근하는 지하철인데 사람 너무 많아ㅠㅠ',
+  banned: '정치, 종교',
+  concepts: [
+    { name: '직장 동료', setup: '같은 회사 동료. 퇴근 후 카톡 중. 서로 호감은 있지만 아직 사귀지는 않음.', greeting: '오빠 뭐해?\n나 지금 퇴근하는 지하철인데 사람 너무 많아ㅠㅠ' },
+    { name: '연인', setup: '사귄 지 6개월 된 연인. 서로 애칭으로 부르고 애정 표현이 자연스러움. 주말 데이트 계획을 자주 세움.', greeting: '자기야 일어났어?\n오늘 보리가 새벽 5시에 깨워서 나 완전 좀비야ㅋㅋ' },
+    { name: '소꿉친구', setup: '초등학교 때부터 알던 소꿉친구. 서로 막말하고 놀리는 편하지만 은근 챙겨주는 사이. 같은 회사에 다니게 된 건 우연.', greeting: '야 오빠\n너 오늘 점심 때 내 푸딩 먹었지?ㅡㅡ' },
+  ],
+};
+$('#cSample').onclick = () => {
+  if (($('#cName').value || $('#cPersona').value) && !confirm('지금 입력한 내용을 예시 캐릭터로 바꿀까요?')) return;
+  $('#cName').value = SAMPLE.name; $('#cTagline').value = SAMPLE.tagline; $('#cPersona').value = SAMPLE.persona;
+  $('#cStyle').value = SAMPLE.style; $('#cExamples').value = SAMPLE.examples; $('#cGreeting').value = SAMPLE.greeting; $('#cBanned').value = SAMPLE.banned; $('#cAttitude').value = '2';
+  editConcepts = SAMPLE.concepts.map(k => ({ id: uid(), ...k })); renderConceptEditor();
+};
+$('#cAddConcept').onclick = () => { editConcepts.push({ id: uid(), name: '', setup: '', greeting: '' }); renderConceptEditor(); };
+function openCharEditor(c) {
+  editing = c || null; editAvatar = c?.avatar || null;
+  $('#mCharTitle').textContent = c ? '캐릭터 편집' : '새 캐릭터';
+  $('#cName').value = c?.name || ''; $('#cTagline').value = c?.tagline || '';
+  $('#cPersona').value = c?.persona || ''; $('#cStyle').value = c?.style || '';
+  $('#cExamples').value = c?.examples || ''; $('#cGreeting').value = c?.greeting || '';
+  $('#cRate').value = c?.rate || 1; $('#cPitch').value = c?.pitch || 1;
+  $('#cBanned').value = c?.banned || ''; $('#cAttitude').value = String(c?.attitude ?? 2);
+  editConcepts = JSON.parse(JSON.stringify(c?.concepts || []));
+  renderConceptEditor();
+  $('#cAvatarPrev').innerHTML = editAvatar ? `<img src="${editAvatar}">` : '?';
+  $('#cDelete').style.display = c ? '' : 'none';
+  openM('#mChar');
+}
+$('#btnAddChar').onclick = () => openCharEditor(null);
+$('#btnEditChar').onclick = () => openCharEditor(cur());
+$('#cAvatarBtn').onclick = () => $('#cAvatarFile').click();
+$('#cAvatarFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; editAvatar = await fileToDataURL(f, 256, 0.85); $('#cAvatarPrev').innerHTML = `<img src="${editAvatar}">`; e.target.value = ''; };
+$('#cSave').onclick = async () => {
+  const name = $('#cName').value.trim(); if (!name) return toast('이름을 입력해주세요');
+  const data = { name, tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
+    examples: $('#cExamples').value.trim(), greeting: $('#cGreeting').value.trim(), avatar: editAvatar, rate: +$('#cRate').value || 1, pitch: +$('#cPitch').value || 1,
+    banned: $('#cBanned').value.trim(), attitude: +$('#cAttitude').value,
+    concepts: editConcepts.filter(k => k.name.trim()).map(k => ({ ...k, name: k.name.trim(), setup: (k.setup || '').trim(), greeting: (k.greeting || '').trim() })) };
+  if (editing && editing.activeConcept && !data.concepts.some(k => k.id === editing.activeConcept)) data.activeConcept = null;
+  let id;
+  if (editing) { Object.assign(editing, data); id = editing.id; }
+  else { id = uid(); characters.push({ id, ...data, memories: [], summary: '', summarizedUpTo: 0, updatedAt: Date.now() }); }
+  await saveChars(); closeM($('#cSave')); renderList(); openChat(id);
+};
+$('#cDelete').onclick = async () => {
+  if (!editing || !confirm(`'${editing.name}' 캐릭터와 대화 기록을 모두 삭제할까요? 되돌릴 수 없어요.`)) return;
+  characters = characters.filter(c => c.id !== editing.id); await DB.del('chat:' + editing.id); await saveChars();
+  currentId = null; closeM($('#cDelete')); $('#chatView').style.display = 'none'; $('#emptyView').style.display = ''; $('#app').classList.remove('in-chat'); renderList();
+};
+
+/* ---- 콘셉트 ---- */
+function renderConceptChip() {
+  const c = cur(), chip = $('#btnConcept'), k = activeConcept(c);
+  chip.classList.toggle('show', !!(c?.concepts?.length));
+  chip.textContent = (k ? k.name : '기본') + ' ▾';
+}
+$('#btnConcept').onclick = () => {
+  const c = cur();
+  const items = [{ id: '', name: '기본', setup: '콘셉트 없이 기본 설정으로 대화' }, ...(c.concepts || [])];
+  $('#conceptPick').innerHTML = items.map(k => `<button class="pick-item ${(c.activeConcept || '') === k.id ? 'on' : ''}" data-kid="${k.id}"><b>${esc(k.name)}</b><small>${esc(k.setup || '')}</small></button>`).join('');
+  openM('#mConcept');
+};
+$('#conceptPick').onclick = async e => {
+  const b = e.target.closest('.pick-item'); if (!b) return;
+  const c = cur(), id = b.dataset.kid;
+  closeM(b);
+  if ((c.activeConcept || '') === id) return;
+  c.activeConcept = id || null;
+  const k = activeConcept(c);
+  messages.push({ role: 'note', text: `콘셉트 변경: ${k ? k.name : '기본'}`, ts: Date.now() });
+  const greet = k ? k.greeting : c.greeting;
+  if (greet) messages.push({ role: 'assistant', text: greet, ts: Date.now() });
+  await saveChars(); await saveMsgs(); renderConceptChip(); renderMsgs();
+};
+
+/* ---- 기억 ---- */
+function renderMem() {
+  const c = cur();
+  $('#memList').innerHTML = (c.memories || []).map(m => `<div class="mem-item"><span>${esc(m.text)}</span><button data-mid="${m.id}">삭제</button></div>`).join('')
+    || `<div class="hint">아직 기억한 내용이 없어요.</div>`;
+  $('#memSummaryText').value = c.summary || '';
+}
+$('#btnMemory').onclick = () => { renderMem(); openM('#mMem'); };
+$('#memList').onclick = async e => { const id = e.target.dataset.mid; if (!id) return; const c = cur(); c.memories = c.memories.filter(m => m.id !== id); await saveChars(); renderMem(); };
+$('#memAdd').onclick = async () => { const t = $('#memNew').value.trim(); if (!t) return; const c = cur(); (c.memories ||= []).push({ id: uid(), text: t, ts: Date.now() }); $('#memNew').value = ''; await saveChars(); renderMem(); };
+$('#memExtract').onclick = async () => { const b = $('#memExtract'); b.disabled = true; b.textContent = '정리하는 중…';
+  try { await extractMemories(cur(), true); renderMem(); } catch (e) { toast('⚠️ ' + e.message, 5000); } b.disabled = false; b.textContent = '지금 대화에서 기억 정리하기'; };
+document.querySelectorAll('[data-mt]').forEach(t => t.onclick = () => {
+  document.querySelectorAll('[data-mt]').forEach(x => x.classList.toggle('on', x === t));
+  $('#memFacts').style.display = t.dataset.mt === 'facts' ? '' : 'none'; $('#memSummary').style.display = t.dataset.mt === 'summary' ? '' : 'none'; });
+$('#memSave').onclick = async () => { const c = cur(); c.summary = $('#memSummaryText').value.trim(); await saveChars(); closeM($('#memSave')); };
+$('#memClearChat').onclick = async () => {
+  if (!confirm('이 캐릭터와의 대화 내역을 지울까요? (기억한 사실은 남아요)')) return;
+  const c = cur(); messages = []; c.summarizedUpTo = 0; c.lastText = ''; await saveMsgs(); await saveChars(); closeM($('#memClearChat')); openChat(c.id); };
+
+/* ---- 내 정보 ---- */
+$('#btnMe').onclick = () => { $('#meName').value = me.name; $('#meAbout').value = me.about; openM('#mMe'); };
+$('#meSave').onclick = async () => { me = { name: $('#meName').value.trim(), about: $('#meAbout').value.trim() }; await DB.set('me', me); closeM($('#meSave')); toast('저장했어요'); };
+
+/* ---- 설정 ---- */
+const KEY_HINT = {
+  gemini: 'Google AI Studio(aistudio.google.com)에서 무료로 발급할 수 있어요. 무료 사용량 범위에서는 입력 내용이 Google 서비스 개선에 쓰일 수 있어요.',
+  claude: 'console.anthropic.com에서 발급해요. 사용량만큼 요금이 나와요.',
+  openai: 'platform.openai.com에서 발급해요. 사용량만큼 요금이 나와요.',
+  venice: 'venice.ai의 API 설정에서 발급해요. 대화 내용을 기록하지 않고, 콘텐츠 제한이 적은 모델을 제공한다고 밝히고 있어요. 모델 목록에서 이름에 uncensored가 들어간 모델을 고르면 돼요.',
+  featherless: 'featherless.ai에서 발급해요. 정액제이고 대화를 기록하지 않는다고 밝히고 있어요. 수천 개 모델 중 한국어를 잘하는 모델을 직접 골라야 해요. 브라우저에서 바로 호출이 막혀 있으면 연결 오류가 날 수 있어요.',
+  ollama: 'API 키는 필요 없어요(비워두세요). PC에서 Ollama가 켜져 있어야 하고, 환경 변수 OLLAMA_ORIGINS 설정이 필요해요. 대화는 PC 밖으로 나가지 않아요.',
+  custom: 'OpenAI 방식(/chat/completions)을 지원하는 서비스의 주소를 넣어요. 예: https://api.example.com/v1',
+};
+function fillSettings(p) {
+  $('#sProvider').value = p; $('#sKey').value = settings.keys[p] || ''; $('#sModel').value = settings.models[p] || '';
+  $('#sKeyHint').textContent = KEY_HINT[p]; $('#modelList').innerHTML = '';
+  $('#sModelSelect').style.display = 'none'; $('#sModelSelect').innerHTML = '';
+  $('#sBaseWrap').style.display = p === 'custom' ? '' : 'none'; $('#sBase').value = settings.customBase || '';
+}
+$('#btnSettings').onclick = () => { fillSettings(settings.provider); $('#sTemp').value = settings.temp; $('#sCtx').value = settings.ctx;
+  $('#sAutoMem').checked = settings.autoMem; $('#sAutoTts').checked = settings.autoTts;
+  $('#sSplit').checked = settings.splitBubbles !== false; $('#sMemEvery').value = settings.memEvery || 15; $('#sActions').checked = !!settings.allowActions; $('#sNoThink').checked = !!settings.noThink; $('#sTimeout').value = settings.timeoutSec || 180; openM('#mSet'); };
+$('#sProvider').onchange = e => { const prev = settings.provider; settings.keys[prev] ??= settings.keys[prev]; fillSettings(e.target.value); };
+$('#sKey').onchange = () => { settings.keys[$('#sProvider').value] = $('#sKey').value.trim(); };
+$('#sModel').onchange = () => { settings.models[$('#sProvider').value] = $('#sModel').value.trim(); };
+$('#sModelSelect').onchange = e => { if (e.target.value) { $('#sModel').value = e.target.value; settings.models[$('#sProvider').value] = e.target.value; } };
+$('#sLoadModels').onclick = async () => {
+  const p = $('#sProvider').value, key = $('#sKey').value.trim(); if (!key && p !== 'ollama') return toast('API 키를 먼저 넣어주세요');
+  if (p === 'custom') settings.customBase = $('#sBase').value.trim();
+  try {
+    let ids = await listModels(p, key);
+    // uncensored 모델을 맨 위로
+    ids = [...ids.filter(i => /uncensored/i.test(i)), ...ids.filter(i => !/uncensored/i.test(i))];
+    const sel = $('#sModelSelect');
+    sel.innerHTML = `<option value="">▼ 여기서 모델 선택 (${ids.length}개)</option>` + ids.map(i => `<option value="${esc(i)}">${esc(i)}</option>`).join('');
+    sel.style.display = ''; sel.value = ids.includes($('#sModel').value) ? $('#sModel').value : '';
+    toast(`모델 ${ids.length}개를 불러왔어요. 아래 목록에서 골라주세요.`);
+  }
+  catch (e) {
+    if (p === 'venice' && !$('#sModel').value) $('#sModel').value = 'venice-uncensored-1-2';
+    toast('⚠️ 불러오기 실패: ' + e.message + (p === 'venice' ? ' (기본 모델 이름을 넣어뒀어요)' : ''), 6000);
+  }
+};
+$('#sSave').onclick = async () => {
+  const p = $('#sProvider').value;
+  settings.provider = p; settings.keys[p] = $('#sKey').value.trim(); settings.models[p] = $('#sModel').value.trim();
+  if (p === 'custom') settings.customBase = $('#sBase').value.trim();
+  settings.temp = +$('#sTemp').value || 0.75; settings.ctx = Math.max(6, +$('#sCtx').value || 40);
+  settings.autoMem = $('#sAutoMem').checked; settings.autoTts = $('#sAutoTts').checked;
+  settings.splitBubbles = $('#sSplit').checked; settings.memEvery = Math.max(3, +$('#sMemEvery').value || 15); settings.allowActions = $('#sActions').checked; settings.noThink = $('#sNoThink').checked; settings.timeoutSec = Math.max(30, +$('#sTimeout').value || 180);
+  await DB.set('settings', settings); closeM($('#sSave')); toast('저장했어요');
+};
+$('#sExport').onclick = async () => {
+  const keys = await DB.keys(); const all = {};
+  for (const k of keys) all[k] = await DB.get(k);
+  if (all.settings) all.settings = { ...all.settings, keys: {} }; // API 키는 백업에서 제외
+  const blob = new Blob([JSON.stringify(all)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `like-this-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  toast('백업 파일을 저장했어요 (API 키는 빠져 있어요)');
+};
+$('#sImport').onclick = () => $('#sImportFile').click();
+$('#sImportFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (!confirm('백업을 가져오면 지금 기기의 캐릭터·대화가 백업 내용으로 바뀌어요. 계속할까요?')) return;
+  try { const all = JSON.parse(await f.text());
+    for (const [k, v] of Object.entries(all)) { if (k === 'settings') v.keys = settings.keys; await DB.set(k, v); }
+    location.reload(); } catch (err) { toast('⚠️ 백업 파일을 읽지 못했어요'); }
+};
+
+/* ================= 시작 ================= */
+(async () => {
+  settings = { ...settings, ...((await DB.get('settings')) || {}) };
+  settings.models = { ...DEFAULT_MODELS, ...(settings.models || {}) }; settings.keys ||= {};
+  me = (await DB.get('me')) || me;
+  characters = (await DB.get('characters')) || [];
+  renderList();
+  if ((!settings.keys[settings.provider] && settings.provider !== 'ollama') || !settings.models[settings.provider]) setTimeout(() => { toast('먼저 ⚙️ 설정에서 API 키와 모델을 넣어주세요', 4000); }, 400);
+})();
+
+/* ================= 앱 설치·자동 업데이트 ================= */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.update();
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w && w.addEventListener('statechange', () => {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) toast('새 버전이 적용됐어요. 앱을 다시 열면 반영돼요.', 4000);
+      });
+    });
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>
