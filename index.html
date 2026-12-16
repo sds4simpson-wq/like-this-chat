@@ -183,6 +183,33 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .mood-chip{display:none;margin:2px 0 0 6px;font-size:11.5px;color:#2b3440;background:rgba(255,255,255,.6);padding:2px 8px;border-radius:999px;font-weight:600}
 #input{overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
 #input::-webkit-scrollbar{display:none;width:0;height:0}
+.ci-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none;align-self:flex-start;padding-top:3px}
+.ci-time{font-size:11px;color:var(--sub)}
+.badge{background:#ff5a4e;color:#fff;font-size:11px;font-weight:700;min-width:19px;height:19px;padding:0 6px;border-radius:999px;display:grid;place-items:center}
+.mside{display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:1px}
+.read1{color:#e8b800;font-size:11px;font-weight:800;line-height:1}
+.divider.day{background:rgba(0,0,0,.14);margin:10px 0 4px}
+.msgs,.chat-head{background:transparent !important}
+#chatView{background:var(--chatbg);background-size:cover;background-position:center}
+#chatView.has-img .chat-head{background:rgba(255,255,255,.6) !important;backdrop-filter:blur(8px)}
+#chatView.has-img .meta,#chatView.has-img .bname{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.bg-swatches{display:flex;gap:8px;flex-wrap:wrap}
+.bg-swatches button{width:38px;height:38px;border-radius:10px;border:2px solid transparent}
+.bg-swatches button.on{border-color:#191919}
+.profile-bg{background:rgba(20,22,28,.92) !important;align-items:center !important}
+.profile-view{width:100%;max-width:420px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;position:relative;padding:24px}
+.pv-close{position:absolute;top:18px;left:18px;color:#fff;font-size:22px}
+.pv-photo{width:min(78vw,320px);aspect-ratio:1;border-radius:38%;overflow:hidden;background:#3a4250;display:grid;place-items:center;font-size:80px;font-weight:700}
+.pv-photo img{width:100%;height:100%;object-fit:cover}
+.pv-name{font-size:22px;font-weight:700;margin-top:22px}
+.pv-status{color:#cfd5de;margin-top:8px;font-size:14.5px;text-align:center;min-height:20px}
+.pv-actions{display:flex;gap:28px;margin-top:40px;border-top:1px solid rgba(255,255,255,.15);padding-top:22px;width:100%;justify-content:center}
+.pv-actions button{color:#fff;font-size:14px}
+.search-hit{display:block;width:100%;text-align:left;background:var(--panel2);border-radius:10px;padding:10px 12px;margin-bottom:6px}
+.search-hit small{display:block;color:var(--sub);margin-bottom:3px}
+.search-hit mark{background:#fee500;color:#191919;border-radius:3px;padding:0 2px}
+.bubble.flash{animation:flash 1.6s}
+@keyframes flash{0%,60%{box-shadow:0 0 0 3px #ff5a4e}100%{box-shadow:none}}
 </style>
 </head>
 <body>
@@ -204,9 +231,10 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
     <div id="chatView" style="display:none;flex:1;flex-direction:column;min-height:0">
       <div class="chat-head">
         <button class="icon-btn back" id="btnBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <div class="avatar" id="chAvatar"></div>
+        <div class="avatar profile-open" id="chAvatar" style="cursor:pointer"></div>
         <div class="ch-name"><div id="chName"></div><button class="concept-chip" id="btnConcept"></button><span class="mood-chip" id="moodChip"></span></div>
         <button class="icon-btn" id="btnTts" title="음성 읽기" hidden style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></button>
+        <button class="icon-btn" id="btnSearch" title="대화 검색"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
         <button class="icon-btn" id="btnMemory" title="기억"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0-6 6c0 2.2 1.2 3.6 2 4.5.6.7 1 1.5 1 2.5v1h6v-1c0-1 .4-1.8 1-2.5.8-.9 2-2.3 2-4.5a6 6 0 0 0-6-6z"/><path d="M9 21h6"/></svg></button>
         <button class="icon-btn" id="btnEditChar" title="캐릭터 편집"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
       </div>
@@ -259,6 +287,12 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   <button class="btn" id="cAddConcept" style="width:100%;margin-top:6px">+ 콘셉트 추가</button>
   <label>대화 예시 (선택)</label>
   <textarea id="cExamples" rows="3" placeholder="나: 오늘 힘들었어&#10;하린: 또? 일단 앉아. 뭐 마실래."></textarea>
+  <label>상태메시지</label>
+  <input id="cStatus" placeholder="프로필에 보이는 한 줄 (설정에서 켜면 하루 한 번 캐릭터가 알아서 바꿔요)">
+  <label>채팅방 배경</label>
+  <div class="bg-swatches" id="bgSwatches"></div>
+  <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="bgPhotoBtn">사진으로 배경 설정</button><button class="btn" id="bgResetBtn">기본으로</button></div>
+  <input type="file" id="bgFile" accept="image/*" hidden>
   <label>첫 인사 (선택)</label>
   <input id="cGreeting" placeholder="대화방을 처음 열 때 캐릭터가 보내는 메시지">
   <div hidden style="display:none"><label>음성 속도 / 높이</label>
@@ -329,6 +363,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   <label>자동 기억 정리 주기 (내 메시지 몇 개마다)</label><input id="sMemEvery" type="number" min="3" max="100" value="15">
   <div class="hint">숫자가 클수록 API 비용이 줄어요. 끄면 🧠 버튼에서 직접 정리할 수 있어요.</div>
   <div class="switch" hidden style="display:none"><span>답장 자동으로 소리 내 읽기</span><input type="checkbox" id="sAutoTts"></div>
+  <div class="switch"><span>상태메시지 자동 변경 (하루 1번, 요청 1회)</span><input type="checkbox" id="sAutoStatus"></div>
   <div class="switch"><span>감정·호감도 시스템 (무례하면 화냄)</span><input type="checkbox" id="sMood"></div>
   <div class="switch"><span>대화방 위에 기분·호감도 표시</span><input type="checkbox" id="sShowMood"></div>
   <div class="switch"><span>말풍선 나눠서 보내기 (카톡처럼)</span><input type="checkbox" id="sSplit"></div>
@@ -357,6 +392,23 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   <div class="crop-stage"><canvas id="cropCanvas"></canvas></div>
   <input type="range" id="cropZoom" min="1" max="6" step="0.01" value="1" style="padding:0;margin-top:14px;accent-color:#f2d600">
   <div class="btns"><button class="btn" data-close>취소</button><button class="btn primary" id="cropApply">적용</button></div>
+</div></div>
+
+<!-- 프로필 크게 보기 -->
+<div class="modal-bg profile-bg" id="mProfile"><div class="profile-view">
+  <button class="pv-close" data-close>✕</button>
+  <div class="pv-photo" id="pvPhoto"></div>
+  <div class="pv-name" id="pvName"></div>
+  <div class="pv-status" id="pvStatus"></div>
+  <div class="pv-actions"><button id="pvChat">💬 1:1 채팅</button><button id="pvEdit">✏️ 편집</button></div>
+</div></div>
+
+<!-- 대화 검색 -->
+<div class="modal-bg" id="mSearch"><div class="modal">
+  <h2>대화 검색</h2>
+  <input id="searchInput" placeholder="검색어 입력" style="margin-top:10px">
+  <div id="searchResults" style="margin-top:10px"></div>
+  <div class="btns"><button class="btn" data-close>닫기</button></div>
 </div></div>
 
 <!-- 종료 확인 -->
@@ -692,21 +744,23 @@ function renderList() {
     <div class="char-item ${c.id === currentId ? 'active' : ''}" data-id="${c.id}">
       <div class="avatar">${avatarHTML(c)}</div>
       <div class="ci-text"><div class="ci-name">${esc(c.name)}</div><div class="ci-last">${esc(c.lastText || c.tagline || '')}</div></div>
+      <div class="ci-side"><div class="ci-time">${c.updatedAt && c.lastText ? fmtListTime(c.updatedAt) : ''}</div>${c.unread ? `<div class="badge">${c.unread > 99 ? '99+' : c.unread}</div>` : ''}</div>
     </div>`).join('') || `<div class="empty" style="padding:30px 10px">아직 캐릭터가 없어요.</div>`;
 }
 
 // 캐릭터 답장을 줄 단위 말풍선으로 (카톡처럼). 저장은 한 메시지 그대로.
 const splitLines = t => settings.splitBubbles ? t.split('\n').map(x => x.trim()).filter(Boolean) : [t];
-function botRows(m, i, c) {
+function botRows(m, i, c, grp = {}) {
   let lines = splitLines(m.text);
   let typing = false;
   if (revealing && revealing.index === i) { typing = revealing.count < lines.length; lines = lines.slice(0, revealing.count); }
   const tools = '';
   const rows = lines.map((l, k) => {
     const last = k === lines.length - 1 && !typing;
-    const bubble = k ? `<div class="bubble" data-i="${i}">${fmtText(l)}</div>` : `<div class="bcol"><div class="bname">${esc(c?.name || '')}</div><div class="bubble first" data-i="${i}">${fmtText(l)}</div></div>`;
-    return `<div class="row bot${k ? ' cont' : ''}">${k ? '<div class="av-space"></div>' : `<div class="avatar">${avatarHTML(c)}</div>`}
-      ${bubble}${last ? `<span class="meta">${fmtTime(m.ts)}</span>${tools}` : ''}</div>`;
+    const head = k === 0 && !grp.cont; // 같은 분에 이어진 메시지면 프로필·이름 생략
+    const bubble = !head ? `<div class="bubble" data-i="${i}">${fmtText(l)}</div>` : `<div class="bcol"><div class="bname">${esc(c?.name || '')}</div><div class="bubble first" data-i="${i}">${fmtText(l)}</div></div>`;
+    return `<div class="row bot${!head ? ' cont' : ''}">${!head ? '<div class="av-space"></div>' : `<div class="avatar profile-open">${avatarHTML(c)}</div>`}
+      ${bubble}${last && grp.showTime !== false ? `<span class="meta">${fmtTime(m.ts)}</span>${tools}` : ''}</div>`;
   });
   if (typing) rows.push(`<div class="row bot${lines.length ? ' cont' : ''}">${lines.length ? '<div class="av-space"></div><div class="bubble">' : `<div class="avatar">${avatarHTML(c)}</div><div class="bcol"><div class="bname">${esc(c?.name || '')}</div><div class="bubble first">`}<span class="typing"><i></i><i></i><i></i></span></div>${lines.length ? '' : '</div>'}</div>`);
   return rows.join('');
@@ -725,13 +779,33 @@ async function revealReply(index) {
   }
   revealing = null; renderMsgs();
 }
+const minKey = ts => Math.floor((ts || 0) / 60000);
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+const fmtDay = ts => new Date(ts).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+function fmtListTime(ts) {
+  const now = new Date(), d = new Date(ts);
+  if (dayKey(ts) === dayKey(+now)) return fmtTime(ts);
+  if (dayKey(ts) === dayKey(+now - 864e5)) return '어제';
+  return d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}월 ${d.getDate()}일` : `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+}
+let readPending = false;
 function renderMsgs(scroll = true) {
   const c = cur(); const box = $('#msgs');
-  box.innerHTML = messages.map((m, i) => m.role === 'note' ? `<div class="divider">${esc(m.text)}</div>` : m.role === 'user' ? `
-    <div class="row me"><span class="meta">${fmtTime(m.ts)}</span>
-      <div class="bubble" data-i="${i}">${m.image ? `<img src="${m.image}">` : ''}${fmtText(m.text)}</div></div>` : `
-${botRows(m, i, c)}`).join('')
-    + (busy && !(settings.splitBubbles && revealing) ? `<div class="row bot"><div class="avatar">${avatarHTML(c)}</div><div class="bcol"><div class="bname">${esc(c?.name || '')}</div><div class="bubble first">${streamText && !settings.splitBubbles ? fmtText(streamText) : '<span class="typing"><i></i><i></i><i></i></span>'}</div></div></div>` : '');
+  let html = '', prevDay = null;
+  messages.forEach((m, i) => {
+    if (m.ts && dayKey(m.ts) !== prevDay) { prevDay = dayKey(m.ts); html += `<div class="divider day">${fmtDay(m.ts)}</div>`; }
+    if (m.role === 'note') { html += `<div class="divider">${esc(m.text)}</div>`; return; }
+    const prev = messages[i - 1], next = messages[i + 1];
+    const cont = !!(prev && prev.role === m.role && minKey(prev.ts) === minKey(m.ts));
+    const showTime = !(next && next.role === m.role && minKey(next.ts) === minKey(m.ts)) || (revealing && revealing.index === i + 1 && revealing.count === 0);
+    if (m.role === 'user') {
+      const unread = m.read === false ? '<span class="read1">1</span>' : '';
+      html += `<div class="row me${cont ? ' cont' : ''}"><div class="mside">${unread}${showTime ? `<span class="meta">${fmtTime(m.ts)}</span>` : ''}</div>
+      <div class="bubble" data-i="${i}">${m.image ? `<img src="${m.image}">` : ''}${fmtText(m.text)}</div></div>`;
+    } else html += botRows(m, i, c, { cont, showTime });
+  });
+  box.innerHTML = html
+    + (busy && !readPending && !(settings.splitBubbles && revealing) ? `<div class="row bot"><div class="avatar">${avatarHTML(c)}</div><div class="bcol"><div class="bname">${esc(c?.name || '')}</div><div class="bubble first">${streamText && !settings.splitBubbles ? fmtText(streamText) : '<span class="typing"><i></i><i></i><i></i></span>'}</div></div></div>` : '');
   if (scroll) box.scrollTop = box.scrollHeight;
 }
 
@@ -742,7 +816,9 @@ async function openChat(id) {
   if (!messages.length && greet) { messages.push({ role: 'assistant', text: greet, ts: Date.now() }); await saveMsgs(); }
   $('#emptyView').style.display = 'none'; $('#chatView').style.display = 'flex';
   $('#chName').textContent = c.name; $('#chAvatar').innerHTML = avatarHTML(c);
-  renderConceptChip(); renderMoodChip();
+  renderConceptChip(); renderMoodChip(); applyBg(c);
+  if (c.unread) { c.unread = 0; saveChars(); }
+  maybeUpdateStatus(c);
   $('#app').classList.add('in-chat');
   enterChatHistory();
   renderList(); renderMsgs();
@@ -755,9 +831,16 @@ async function send(regen = false) {
   if (!regen) {
     const text = $('#input').value.trim();
     if (!text && !pendingImage) return;
-    messages.push({ role: 'user', text, image: pendingImage, ts: Date.now() });
+    messages.push({ role: 'user', text, image: pendingImage, ts: Date.now(), read: false });
     $('#input').value = ''; autoGrow(); pendingImage = null; renderAttach();
   }
+  const chatMsgs = messages, chatId = c.id;
+  // 읽음 처리: 0.6~2초 뒤 "1"이 사라지고, 그다음 입력 중(...) 표시
+  readPending = true;
+  const readTimer = new Promise(r => setTimeout(() => {
+    chatMsgs.forEach(m => { if (m.read === false) m.read = true; });
+    readPending = false; if (currentId === chatId) renderMsgs(); r();
+  }, 600 + Math.random() * 1400));
   busy = true; renderMsgs(); saveMsgs();
   try {
     let recent = chatOnly(messages).slice(-settings.ctx);
@@ -790,24 +873,27 @@ async function send(regen = false) {
       return r;
     };
     let reply = await gen();
+    await readTimer;
     // 전부 겹치거나 따라 말하기만 했으면 한 번 다시 생성
     if (!reply) reply = await gen('\n\n[주의] 바로 전과 같은 말을 반복했다. 완전히 다른 새 문장으로, 상대의 마지막 말에 직접 답해라.');
     streamText = '';
     if (!reply) throw new Error('같은 답장만 반복돼서 멈췄어요. 대화 내역을 지우거나 다른 모델을 써보세요.');
-    messages.push({ role: 'assistant', text: reply, ts: Date.now() });
+    chatMsgs.push({ role: 'assistant', text: reply, ts: Date.now() });
+    const viewing = isViewing(chatId);
+    if (!viewing) c.unread = (c.unread || 0) + splitLines(reply).length;
     c.lastText = reply.replace(/\*[^*]*\*/g, '').trim().slice(0, 60); c.updatedAt = Date.now();
     if (settings.moodSystem !== false && (lastStatus.mood || lastStatus.delta)) {
       if (lastStatus.mood) c.mood = lastStatus.mood;
       c.affection = Math.max(0, Math.min(100, (c.affection ?? 50) + lastStatus.delta));
       renderMoodChip(lastStatus.delta);
     }
-    await saveMsgs(); await saveChars(); renderList();
+    await DB.set('chat:' + chatId, chatMsgs); await saveChars(); renderList();
     // TTS 잠시 꺼둠 (UI 제거)
-    if (settings.splitBubbles && splitLines(reply).length > 1) { revealing = { index: messages.length - 1, count: 0 }; await revealReply(messages.length - 1); }
+    if (viewing && currentId === chatId && settings.splitBubbles && splitLines(reply).length > 1) { revealing = { index: messages.length - 1, count: 0 }; await revealReply(messages.length - 1); }
     busy = false; renderMsgs();
     maybeMaintainMemory(c);
   } catch (e) {
-    busy = false; streamText = ''; renderMsgs(); toast('⚠️ ' + e.message, 5000);
+    await readTimer; busy = false; streamText = ''; renderMsgs(); toast('⚠️ ' + e.message, 5000);
   }
 }
 
@@ -1043,7 +1129,7 @@ function openCharEditor(c) {
   $('#cPersona').value = c?.persona || ''; $('#cStyle').value = c?.style || '';
   $('#cExamples').value = c?.examples || ''; $('#cGreeting').value = c?.greeting || '';
   $('#cRate').value = c?.rate || 1; $('#cPitch').value = c?.pitch || 1;
-  $('#cBanned').value = c?.banned || ''; $('#cAttitude').value = String(c?.attitude ?? 2);
+  $('#cBanned').value = c?.banned || ''; $('#cStatus').value = c?.statusMsg || ''; editBg = c?.bg || null; renderBgSwatches(); $('#cAttitude').value = String(c?.attitude ?? 2);
   editConcepts = JSON.parse(JSON.stringify(c?.concepts || []));
   renderConceptEditor();
   $('#cAvatarPrev').innerHTML = editAvatar ? `<img src="${editAvatar}">` : '?';
@@ -1121,7 +1207,7 @@ $('#cSave').onclick = async () => {
   const name = $('#cName').value.trim(); if (!name) return toast('이름을 입력해주세요');
   const data = { name, tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
     examples: $('#cExamples').value.trim(), greeting: $('#cGreeting').value.trim(), avatar: editAvatar, rate: +$('#cRate').value || 1, pitch: +$('#cPitch').value || 1,
-    banned: $('#cBanned').value.trim(), attitude: +$('#cAttitude').value,
+    banned: $('#cBanned').value.trim(), statusMsg: $('#cStatus').value.trim(), bg: editBg, attitude: +$('#cAttitude').value,
     concepts: editConcepts.filter(k => k.name.trim()).map(k => ({ ...k, name: k.name.trim(), setup: (k.setup || '').trim(), greeting: (k.greeting || '').trim() })) };
   if (editing && editing.activeConcept && !data.concepts.some(k => k.id === editing.activeConcept)) data.activeConcept = null;
   let id;
@@ -1212,7 +1298,7 @@ function fillSettings(p) {
 }
 $('#btnSettings').onclick = () => { fillSettings(settings.provider); $('#sTemp').value = settings.temp; $('#sCtx').value = settings.ctx;
   $('#sAutoMem').checked = settings.autoMem; $('#sAutoTts').checked = settings.autoTts;
-  $('#sMood').checked = settings.moodSystem !== false; $('#sShowMood').checked = !!settings.showMood; $('#sSplit').checked = settings.splitBubbles !== false; $('#sMemEvery').value = settings.memEvery || 15; $('#sActions').checked = !!settings.allowActions; $('#sNoThink').checked = !!settings.noThink; $('#sTimeout').value = settings.timeoutSec || 180; openM('#mSet'); };
+  $('#sAutoStatus').checked = settings.autoStatus !== false; $('#sMood').checked = settings.moodSystem !== false; $('#sShowMood').checked = !!settings.showMood; $('#sSplit').checked = settings.splitBubbles !== false; $('#sMemEvery').value = settings.memEvery || 15; $('#sActions').checked = !!settings.allowActions; $('#sNoThink').checked = !!settings.noThink; $('#sTimeout').value = settings.timeoutSec || 180; openM('#mSet'); };
 $('#sProvider').onchange = e => { const prev = settings.provider; settings.keys[prev] ??= settings.keys[prev]; fillSettings(e.target.value); };
 $('#sKey').onchange = () => { settings.keys[$('#sProvider').value] = $('#sKey').value.trim(); };
 $('#sModel').onchange = () => { settings.models[$('#sProvider').value] = $('#sModel').value.trim(); };
@@ -1240,7 +1326,7 @@ $('#sSave').onclick = async () => {
   if (p === 'custom') settings.customBase = $('#sBase').value.trim();
   settings.temp = +$('#sTemp').value || 0.75; settings.ctx = Math.max(6, +$('#sCtx').value || 40);
   settings.autoMem = $('#sAutoMem').checked; settings.autoTts = $('#sAutoTts').checked;
-  settings.moodSystem = $('#sMood').checked; settings.showMood = $('#sShowMood').checked; renderMoodChip(); settings.splitBubbles = $('#sSplit').checked; settings.memEvery = Math.max(3, +$('#sMemEvery').value || 15); settings.allowActions = $('#sActions').checked; settings.noThink = $('#sNoThink').checked; settings.timeoutSec = Math.max(30, +$('#sTimeout').value || 180);
+  settings.autoStatus = $('#sAutoStatus').checked; settings.moodSystem = $('#sMood').checked; settings.showMood = $('#sShowMood').checked; renderMoodChip(); settings.splitBubbles = $('#sSplit').checked; settings.memEvery = Math.max(3, +$('#sMemEvery').value || 15); settings.allowActions = $('#sActions').checked; settings.noThink = $('#sNoThink').checked; settings.timeoutSec = Math.max(30, +$('#sTimeout').value || 180);
   await DB.set('settings', settings); closeM($('#sSave')); toast('저장했어요');
 };
 $('#sExport').onclick = async () => {
@@ -1327,6 +1413,84 @@ window.addEventListener('popstate', e => {
 });
 $('#exitNo').onclick = () => $('#mExit').classList.remove('show');
 $('#exitYes').onclick = () => exitApp(2);
+
+/* ===== 채팅방 배경 ===== */
+const BG_COLORS = ['#b2c7da', '#c9e4d6', '#f6d5d8', '#e8dcc8', '#d9d2ea', '#c7d0d8', '#f3f3f3'];
+let editBg = null;
+function applyBg(c) {
+  const v = $('#chatView'), bg = c?.bg;
+  v.classList.toggle('has-img', bg?.type === 'img');
+  v.style.backgroundImage = bg?.type === 'img' ? `url(${bg.value})` : '';
+  v.style.backgroundColor = bg?.type === 'color' ? bg.value : '';
+}
+function renderBgSwatches() {
+  $('#bgSwatches').innerHTML = BG_COLORS.map(col => `<button data-col="${col}" style="background:${col}" class="${editBg?.type === 'color' && editBg.value === col ? 'on' : ''}"></button>`).join('')
+    + (editBg?.type === 'img' ? `<button class="on" style="background:url(${editBg.value}) center/cover" title="사진 배경"></button>` : '');
+}
+$('#bgSwatches').onclick = e => { const col = e.target.dataset.col; if (!col) return; editBg = { type: 'color', value: col }; renderBgSwatches(); };
+$('#bgResetBtn').onclick = () => { editBg = null; renderBgSwatches(); };
+$('#bgPhotoBtn').onclick = () => $('#bgFile').click();
+$('#bgFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; editBg = { type: 'img', value: await fileToDataURL(f, 1280, 0.82) }; renderBgSwatches(); };
+
+/* ===== 프로필 크게 보기 ===== */
+let profileId = null;
+function openProfile(c) {
+  if (!c) return; profileId = c.id;
+  $('#pvPhoto').innerHTML = c.avatar ? `<img src="${c.avatar}">` : esc((c.name || '?').slice(0, 1));
+  $('#pvName').textContent = c.name;
+  $('#pvStatus').textContent = c.statusMsg || c.tagline || '';
+  openM('#mProfile');
+}
+document.addEventListener('click', e => { if (e.target.closest('.profile-open')) openProfile(cur()); });
+$('#pvChat').onclick = () => { $('#mProfile').classList.remove('show'); if (currentId !== profileId) openChat(profileId); };
+$('#pvEdit').onclick = () => { $('#mProfile').classList.remove('show'); const c = characters.find(x => x.id === profileId); if (c) openCharEditor(c); };
+
+/* ===== 대화 검색 ===== */
+$('#btnSearch').onclick = () => { $('#searchInput').value = ''; $('#searchResults').innerHTML = '<div class="hint">검색어를 입력하세요.</div>'; openM('#mSearch'); setTimeout(() => $('#searchInput').focus(), 50); };
+$('#searchInput').addEventListener('input', () => {
+  const q = $('#searchInput').value.trim().toLowerCase(), c = cur();
+  if (!q) { $('#searchResults').innerHTML = '<div class="hint">검색어를 입력하세요.</div>'; return; }
+  const hits = messages.map((m, i) => ({ m, i })).filter(({ m }) => (m.role === 'user' || m.role === 'assistant') && (m.text || '').toLowerCase().includes(q)).reverse().slice(0, 50);
+  const mark = t => { const k = t.toLowerCase().indexOf(q), from = Math.max(0, k - 20); const part = t.slice(from, k + q.length + 40);
+    const kk = part.toLowerCase().indexOf(q); return (from ? '…' : '') + esc(part.slice(0, kk)) + '<mark>' + esc(part.slice(kk, kk + q.length)) + '</mark>' + esc(part.slice(kk + q.length)); };
+  $('#searchResults').innerHTML = hits.length ? hits.map(({ m, i }) => `<button class="search-hit" data-i="${i}"><small>${m.role === 'user' ? '나' : esc(c?.name || '')} · ${fmtListTime(m.ts)} ${fmtTime(m.ts)}</small>${mark((m.text || '').replace(/\n/g, ' '))}</button>`).join('')
+    : '<div class="hint">검색 결과가 없어요.</div>';
+});
+$('#searchResults').onclick = e => {
+  const b = e.target.closest('.search-hit'); if (!b) return;
+  $('#mSearch').classList.remove('show');
+  const el = document.querySelector(`#msgs .bubble[data-i="${b.dataset.i}"]`);
+  if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+};
+
+/* ===== 안 읽은 메시지: 지금 이 대화방을 보고 있는지 ===== */
+function isViewing(id) {
+  return currentId === id && $('#chatView').style.display !== 'none' && document.visibilityState === 'visible'
+    && (matchMedia('(min-width:760px)').matches || $('#app').classList.contains('in-chat'));
+}
+
+/* ===== 상태메시지 자동 변경 (하루 1번, 대화방 열 때) ===== */
+let statusBusy = false;
+async function maybeUpdateStatus(c) {
+  const today = dayKey(Date.now());
+  if (settings.autoStatus === false || statusBusy || c.statusDay === today) return;
+  const p = settings.provider; if ((!settings.keys[p] && p !== 'ollama') || !settings.models[p]) return;
+  statusBusy = true;
+  try {
+    const recentTalk = transcript(chatOnly(messages).slice(-10), c) || '(최근 대화 없음)';
+    const prompt = `캐릭터 '${c.name}'의 카카오톡 프로필 상태메시지를 오늘 기분에 맞게 한 줄로 새로 써줘.
+[캐릭터 설정]\n${(c.persona || c.tagline || '').slice(0, 600)}
+[말투]\n${(c.style || '').slice(0, 200)}
+[지금 기분] ${c.mood || '평온'} (호감도 ${c.affection ?? 50}/100)
+[오늘 날짜] ${fmtDay(Date.now())}
+[최근 대화]\n${recentTalk}
+조건: 실제 20~30대가 쓰는 짧은 상태메시지처럼(25자 이내). 따옴표·설명 없이 상태메시지 문장만 출력.`;
+    let out = await callAI('너는 카톡 상태메시지를 쓰는 도우미다. 결과 문장만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.9, maxTokens: 60 });
+    out = takeStatus(out).text.split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
+    out = out.replace(/^["'“”‘’「」]+|["'“”‘’「」]+$/g, '').slice(0, 40);
+    if (out) { c.statusMsg = out; c.statusDay = today; await saveChars(); }
+  } catch (e) { console.warn('status', e); } finally { statusBusy = false; }
+}
 </script>
 </body>
 </html>
