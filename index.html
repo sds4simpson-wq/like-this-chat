@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, interactive-widget=resizes-content">
 <meta name="theme-color" content="#b2c7da">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -171,6 +171,13 @@ input:focus,textarea:focus,select:focus{border-color:#f2d600}
 .menu-item{display:block;width:100%;text-align:center;padding:15px;font-size:16px;border-bottom:1px solid var(--line)}
 .menu-item.danger{color:#e5484d}
 .menu-item.cancel{border-bottom:0;color:var(--sub);margin-top:4px}
+/* 키보드가 올라와도 제목줄·입력창 고정, 대화 영역만 줄어들게 */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+.app{height:var(--app-h,100dvh)}
+.msgs{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.chat-head,.composer{flex:none}
+#chatView{min-height:0}
+.char-item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 <body>
@@ -333,6 +340,15 @@ input:focus,textarea:focus,select:focus{border-color:#f2d600}
   <div class="hint">바꾸면 대화에 구분선이 생기고, 그 뒤부터 새 상황으로 이어져요. 기억은 그대로 유지돼요.</div>
   <div id="conceptPick" style="margin-top:12px"></div>
   <div class="btns"><button class="btn" data-close>닫기</button></div>
+</div></div>
+
+<!-- 캐릭터 메뉴 -->
+<div class="modal-bg" id="mCharMenu"><div class="modal msg-menu">
+  <div id="cmTitle" style="text-align:center;font-weight:700;padding:10px 0 6px;color:var(--sub);font-size:14px"></div>
+  <button class="menu-item" id="cmDup">복제해서 새 캐릭터 만들기</button>
+  <button class="menu-item" id="cmEdit">편집</button>
+  <button class="menu-item danger" id="cmDel">삭제</button>
+  <button class="menu-item cancel" data-close>취소</button>
 </div></div>
 
 <!-- 말풍선 메뉴 -->
@@ -829,14 +845,62 @@ function autoGrow() { const t = $('#input'); t.style.height = 'auto'; t.style.he
 function renderAttach() { $('#attachPreview').innerHTML = pendingImage ? `<div class="thumb"><img src="${pendingImage}"><button id="rmAttach">✕</button></div>` : ''; }
 $('#input').addEventListener('input', autoGrow);
 $('#input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(min-width:760px)').matches) { e.preventDefault(); send(); } });
-$('#btnSend').onclick = () => send();
+// 전송 버튼을 눌러도 입력창 포커스(키보드)가 유지되게
+let inputHadFocus = false;
+const sendBtn = $('#btnSend');
+['pointerdown', 'mousedown', 'touchstart'].forEach(ev => sendBtn.addEventListener(ev, e => {
+  inputHadFocus = document.activeElement === $('#input');
+  if (ev !== 'touchstart') e.preventDefault(); // 버튼이 포커스를 가져가지 않게
+}, { passive: ev !== 'mousedown' && ev !== 'pointerdown' }));
+sendBtn.onclick = () => { if (inputHadFocus) $('#input').focus(); inputHadFocus = false; send(); };
 $('#btnAttach').onclick = () => $('#fileInput').click();
 $('#fileInput').onchange = async e => { const f = e.target.files[0]; if (!f) return; pendingImage = await fileToDataURL(f); renderAttach(); e.target.value = ''; };
 $('#attachPreview').onclick = e => { if (e.target.id === 'rmAttach') { pendingImage = null; renderAttach(); } };
 $('#btnMic').onclick = toggleMic;
 $('#btnTts').onclick = () => { const last = [...messages].reverse().find(m => m.role === 'assistant'); if (last) speak(last.text, cur()); };
 $('#btnBack').onclick = () => { $('#app').classList.remove('in-chat'); speechSynthesis?.cancel(); };
-$('#charList').onclick = e => { const it = e.target.closest('.char-item'); if (it) openChat(it.dataset.id); };
+let charLongPressed = false, charPressTimer = null, charMenuId = null;
+$('#charList').onclick = e => { if (charLongPressed) { charLongPressed = false; return; } const it = e.target.closest('.char-item'); if (it) openChat(it.dataset.id); };
+/* 캐릭터 꾹 누르기(PC는 우클릭) → 복제·편집·삭제 */
+function openCharMenu(id) {
+  const c = characters.find(x => x.id === id); if (!c) return;
+  charMenuId = id; $('#cmTitle').textContent = c.name;
+  if (navigator.vibrate) navigator.vibrate(15);
+  openM('#mCharMenu');
+}
+const charBox = $('#charList');
+charBox.addEventListener('pointerdown', e => {
+  const it = e.target.closest('.char-item'); if (!it) return;
+  charLongPressed = false; clearTimeout(charPressTimer);
+  charPressTimer = setTimeout(() => { charPressTimer = null; charLongPressed = true; openCharMenu(it.dataset.id); }, 480);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => charBox.addEventListener(ev, () => { clearTimeout(charPressTimer); charPressTimer = null; }));
+charBox.addEventListener('scroll', () => { clearTimeout(charPressTimer); charPressTimer = null; }, { passive: true });
+charBox.addEventListener('pointermove', e => { if (charPressTimer && Math.abs(e.movementX) + Math.abs(e.movementY) > 6) { clearTimeout(charPressTimer); charPressTimer = null; } });
+charBox.addEventListener('contextmenu', e => {
+  const it = e.target.closest('.char-item'); if (!it) return;
+  e.preventDefault(); clearTimeout(charPressTimer); charPressTimer = null; charLongPressed = true; openCharMenu(it.dataset.id);
+  setTimeout(() => { charLongPressed = false; }, 400);
+});
+$('#cmDup').onclick = async () => {
+  closeM($('#cmDup'));
+  const src = characters.find(x => x.id === charMenuId); if (!src) return;
+  // 설정만 복사 (대화 내역·기억·요약은 새로 시작)
+  const copy = JSON.parse(JSON.stringify(src));
+  Object.assign(copy, { id: uid(), name: src.name + ' (복사)', memories: [], summary: '', summarizedUpTo: 0, lastText: '', activeConcept: null, updatedAt: Date.now() });
+  copy.concepts = (copy.concepts || []).map(k => ({ ...k, id: uid() }));
+  characters.push(copy); await saveChars(); renderList();
+  openCharEditor(copy); toast('복제했어요. 이름이랑 설정을 바꿔서 저장하세요');
+};
+$('#cmEdit').onclick = () => { closeM($('#cmEdit')); const c = characters.find(x => x.id === charMenuId); if (c) openCharEditor(c); };
+$('#cmDel').onclick = async () => {
+  closeM($('#cmDel'));
+  const c = characters.find(x => x.id === charMenuId); if (!c) return;
+  if (!confirm(`'${c.name}' 캐릭터와 대화 기록을 모두 삭제할까요? 되돌릴 수 없어요.`)) return;
+  characters = characters.filter(x => x.id !== c.id); await DB.del('chat:' + c.id); await saveChars();
+  if (currentId === c.id) { currentId = null; $('#chatView').style.display = 'none'; $('#emptyView').style.display = ''; $('#app').classList.remove('in-chat'); }
+  renderList(); toast('삭제했어요');
+};
 /* 말풍선 꾹 누르기(또는 PC 우클릭) → 메뉴 */
 let pressTimer = null, menuIdx = null;
 function openMsgMenu(i) {
@@ -1089,6 +1153,24 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     });
   }).catch(() => {});
 }
+
+/* ===== 키보드 대응: 실제로 보이는 높이에 앱을 맞추고, 대화는 맨 아래 유지 ===== */
+(function () {
+  const vv = window.visualViewport;
+  const box = document.getElementById('msgs');
+  let nearBottom = true;
+  box.addEventListener('scroll', () => { nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80; }, { passive: true });
+  function fit() {
+    const h = vv ? vv.height : window.innerHeight;
+    document.documentElement.style.setProperty('--app-h', h + 'px');
+    window.scrollTo(0, 0); // 페이지 전체가 밀려 올라가는 것 방지
+    if (nearBottom) box.scrollTop = box.scrollHeight;
+  }
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', () => window.scrollTo(0, 0)); }
+  window.addEventListener('resize', fit);
+  document.getElementById('input').addEventListener('focus', () => { nearBottom = true; setTimeout(fit, 50); setTimeout(fit, 300); });
+  fit();
+})();
 </script>
 </body>
 </html>
