@@ -210,20 +210,62 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .search-hit mark{background:#fee500;color:#191919;border-radius:3px;padding:0 2px}
 .bubble.flash{animation:flash 1.6s}
 @keyframes flash{0%,60%{box-shadow:0 0 0 3px #ff5a4e}100%{box-shadow:none}}
+/* 탭 */
+.side{position:relative}
+.tab-title{font-weight:800;font-size:20px}
+.tab-pane{flex:1;overflow:auto;padding-bottom:6px}
+.tabbar{display:flex;border-top:1px solid var(--line);background:#fff;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 9px;color:#b5b5b5;font-size:11px;position:relative}
+.tabbar button svg{width:24px;height:24px}
+.tabbar button.on{color:#191919;font-weight:700}
+.tab-badge{position:absolute;top:4px;left:calc(50% + 6px);background:#ff5a4e;color:#fff;font-style:normal;font-size:10px;font-weight:700;min-width:17px;height:17px;padding:0 5px;border-radius:999px;display:none;place-items:center}
+.f-me{display:flex;gap:14px;align-items:center;padding:12px 16px 16px;cursor:pointer;border-bottom:1px solid var(--line)}
+.f-me .avatar{width:58px;height:58px;font-size:20px}
+.f-sec{font-size:12px;color:var(--sub);padding:14px 16px 6px}
+.friend-item{display:flex;gap:12px;align-items:center;padding:8px 16px;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.friend-item:active{background:#f6f6f6}
+.friend-item .avatar{width:44px;height:44px}
+.fi-name{font-weight:600}
+.fi-status{color:var(--sub);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f-text{min-width:0;flex:1}
+/* Like Pay */
+.pay-btn{font-weight:800;font-size:18px;color:#8a8a8a}
+.pay-head{display:flex;justify-content:space-between;align-items:center}
+.pay-logo{font-size:20px;font-weight:800}.pay-logo b{background:#fee500;padding:0 6px;border-radius:6px}
+#payTo{color:var(--sub);font-size:14px}
+.pay-balance{margin-top:14px;color:var(--sub);font-size:13.5px;display:flex;align-items:center;gap:6px}
+.pay-balance b{color:#191919}
+.pay-charge{margin-left:auto;font-size:12.5px;background:var(--panel2);padding:5px 10px;border-radius:999px;color:#191919}
+.pay-amount{display:flex;align-items:baseline;gap:6px;border-bottom:2px solid #191919;margin-top:16px}
+.pay-amount input{border:0;font-size:30px;font-weight:800;padding:6px 0;background:none;text-align:right}
+.pay-amount span{font-size:20px;font-weight:700}
+.pay-quick{display:flex;gap:6px;margin-top:10px}
+.pay-quick button{flex:1;background:var(--panel2);border-radius:999px;padding:8px 0;font-size:13px}
+.paycard{background:#fee500 !important;padding:0 !important;width:210px;overflow:hidden;white-space:normal}
+.paycard .pc-top{padding:12px 14px 10px;display:flex;gap:10px;align-items:center}
+.paycard .pc-ico{width:34px;height:34px;border-radius:50%;background:#191919;color:#fee500;display:grid;place-items:center;font-weight:800}
+.paycard .pc-amt{font-weight:800;font-size:16px}
+.paycard .pc-memo{font-size:12.5px;color:#4a4300;margin-top:1px;word-break:break-all}
+.paycard .pc-foot{background:#fff6b0;padding:7px 14px;font-size:11.5px;color:#5f5600;display:flex;justify-content:space-between}
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <aside class="side">
     <div class="side-head">
-      <div class="brand">Like <span>this!</span></div>
+      <div class="tab-title" id="tabTitle">친구</div>
       <div style="display:flex">
-        <button class="icon-btn" id="btnMe" title="내 정보"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+        <button class="icon-btn" id="btnAddChar" title="친구 추가"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="8" r="4"/><path d="M2 21c1.4-3.8 4.3-5.7 8-5.7 1.4 0 2.6.3 3.7.8M19 14v6M16 17h6"/></svg></button>
+        <button class="icon-btn" id="btnMe" title="내 정보" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
         <button class="icon-btn" id="btnSettings" title="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
       </div>
     </div>
-    <div class="char-list" id="charList"></div>
-    <button class="add-char" id="btnAddChar">+ 새 캐릭터 만들기</button>
+    <div class="tab-pane" id="paneFriends"><div id="friendList"></div></div>
+    <div class="tab-pane" id="paneChats" style="display:none"><div class="char-list" id="charList"></div></div>
+    <nav class="tabbar">
+      <button data-tab="friends" class="on"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c1.4-4.3 4.6-6.4 8.5-6.4s7.1 2.1 8.5 6.4z"/></svg><span>친구</span></button>
+      <button data-tab="chats"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7L5.7 21l4-2.4c.7.1 1.5.2 2.3.2 5.5 0 10-3.6 10-8s-4.5-8-10-8z"/></svg><span>채팅</span><i class="tab-badge" id="tabBadge"></i></button>
+    </nav>
   </aside>
 
   <main class="main" id="main">
@@ -242,6 +284,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
       <div class="composer">
         <div class="attach-preview" id="attachPreview"></div>
         <div class="comp-row">
+          <button class="icon-btn pay-btn" id="btnPay" title="Like Pay">₩</button>
           <button class="icon-btn" id="btnAttach" title="사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
           <button class="icon-btn mic" id="btnMic" title="음성 입력"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg></button>
           <textarea id="input" rows="1" placeholder="메시지 입력"></textarea>
@@ -332,7 +375,9 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 <div class="modal-bg" id="mMe"><div class="modal">
   <h2>내 정보</h2>
   <div class="hint">모든 캐릭터가 공통으로 알고 있는 나에 대한 정보예요.</div>
+  <div class="av-pick" style="margin-top:14px"><div class="avatar" id="meAvatarPrev" style="cursor:pointer">나</div><button class="btn" id="meAvatarBtn" style="flex:none;padding:9px 14px">프로필 사진 선택</button><input type="file" id="meAvatarFile" accept="image/*" hidden></div>
   <label>캐릭터가 나를 부르는 이름</label><input id="meName" placeholder="예: 동섭">
+  <label>상태메시지</label><input id="meStatus" placeholder="친구 탭 내 프로필에 보이는 한 줄">
   <label>나에 대한 소개</label><textarea id="meAbout" rows="5" placeholder="나이, 하는 일, 관심사, 대화할 때 원하는 것 등"></textarea>
   <div class="btns"><button class="btn" data-close>취소</button><button class="btn primary" id="meSave">저장</button></div>
 </div></div>
@@ -400,7 +445,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   <div class="pv-photo" id="pvPhoto"></div>
   <div class="pv-name" id="pvName"></div>
   <div class="pv-status" id="pvStatus"></div>
-  <div class="pv-actions"><button id="pvChat">💬 1:1 채팅</button><button id="pvEdit">✏️ 편집</button></div>
+  <div class="pv-actions"><button id="pvChat">💬 1:1 채팅</button><button id="pvFav">☆ 즐겨찾기</button><button id="pvEdit">✏️ 편집</button></div>
 </div></div>
 
 <!-- 대화 검색 -->
@@ -409,6 +454,17 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   <input id="searchInput" placeholder="검색어 입력" style="margin-top:10px">
   <div id="searchResults" style="margin-top:10px"></div>
   <div class="btns"><button class="btn" data-close>닫기</button></div>
+</div></div>
+
+<!-- Like Pay -->
+<div class="modal-bg" id="mPay"><div class="modal">
+  <div class="pay-head"><span class="pay-logo">Like <b>Pay</b></span><span id="payTo"></span></div>
+  <div class="pay-balance">내 Like머니 <b id="payBalance">0</b>원 <button class="pay-charge" id="payCharge">+ 충전</button></div>
+  <div class="pay-amount"><input id="payAmount" inputmode="numeric" placeholder="0"><span>원</span></div>
+  <div class="pay-quick"><button data-add="10000">+1만</button><button data-add="50000">+5만</button><button data-add="100000">+10만</button><button data-add="500000">+50만</button></div>
+  <input id="payMemo" placeholder="메모 (예: 용돈이야 맛있는 거 사 먹어)" maxlength="40" style="margin-top:12px">
+  <div class="hint">가상 머니예요. 실제 돈은 오가지 않아요.</div>
+  <div class="btns"><button class="btn" data-close>취소</button><button class="btn primary" id="paySend">보내기</button></div>
 </div></div>
 
 <!-- 종료 확인 -->
@@ -422,6 +478,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 <div class="modal-bg" id="mCharMenu"><div class="modal msg-menu">
   <div id="cmTitle" style="text-align:center;font-weight:700;padding:10px 0 6px;color:var(--sub);font-size:14px"></div>
   <button class="menu-item" id="cmDup">복제해서 새 캐릭터 만들기</button>
+  <button class="menu-item" id="cmFav">즐겨찾기 추가</button>
   <button class="menu-item" id="cmEdit">편집</button>
   <button class="menu-item danger" id="cmDel">삭제</button>
   <button class="menu-item cancel" data-close>취소</button>
@@ -711,6 +768,7 @@ ${settings.allowActions ? `- 메신저 대화처럼 짧고 자연스럽게. 보�
 - 직전에 했던 질문이나 문장을 다시 쓰지 않는다. 매번 새로운 말로 대화를 이어간다.
 - 캐릭터 설정에 있는 일상(사는 곳, 직장, 취미)을 활용해 구체적으로 말한다.
 - 사용자가 사진을 보내면 사진 내용을 보고 캐릭터답게 반응한다.
+- 상대가 'Like Pay'로 돈(용돈)을 보내면, 실제로 송금을 받은 것처럼 캐릭터답게 반응한다. 금액과 메모를 언급하고, 성격·기분·호감도에 맞게 고마워하거나, 쑥스러워하거나, 쿨하게 받는다. 큰 금액이면 놀란다.
 - 모든 등장인물은 성인이다. 미성년자가 등장하는 성적인 내용은 어떤 설정에서도 쓰지 않는다.
 - 현재 시각: ${new Date().toLocaleString('ko-KR', { dateStyle: 'full', timeStyle: 'short' })}`);
   if (settings.moodSystem !== false) {
@@ -739,13 +797,14 @@ function avatarHTML(c) { return c?.avatar ? `<img src="${c.avatar}" alt="">` : e
 function fmtText(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<em>$1</em>'); }
 
 function renderList() {
-  const list = [...characters].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const list = [...characters].filter(c => c.lastText || c.hasRoom).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  setTimeout(() => { renderFriends(); updateTabBadge(); }, 0);
   $('#charList').innerHTML = list.map(c => `
     <div class="char-item ${c.id === currentId ? 'active' : ''}" data-id="${c.id}">
       <div class="avatar">${avatarHTML(c)}</div>
       <div class="ci-text"><div class="ci-name">${esc(c.name)}</div><div class="ci-last">${esc(c.lastText || c.tagline || '')}</div></div>
       <div class="ci-side"><div class="ci-time">${c.updatedAt && c.lastText ? fmtListTime(c.updatedAt) : ''}</div>${c.unread ? `<div class="badge">${c.unread > 99 ? '99+' : c.unread}</div>` : ''}</div>
-    </div>`).join('') || `<div class="empty" style="padding:30px 10px">아직 캐릭터가 없어요.</div>`;
+    </div>`).join('') || `<div class="empty" style="padding:40px 16px;line-height:1.7">아직 대화가 없어요.<br>친구 탭에서 친구를 눌러 대화를 시작하세요.</div>`;
 }
 
 // 캐릭터 답장을 줄 단위 말풍선으로 (카톡처럼). 저장은 한 메시지 그대로.
@@ -801,7 +860,7 @@ function renderMsgs(scroll = true) {
     if (m.role === 'user') {
       const unread = m.read === false ? '<span class="read1">1</span>' : '';
       html += `<div class="row me${cont ? ' cont' : ''}"><div class="mside">${unread}${showTime ? `<span class="meta">${fmtTime(m.ts)}</span>` : ''}</div>
-      <div class="bubble" data-i="${i}">${m.image ? `<img src="${m.image}">` : ''}${fmtText(m.text)}</div></div>`;
+      ${m.pay ? payCard(m, i, c) : `<div class="bubble" data-i="${i}">${m.image ? `<img src="${m.image}">` : ''}${fmtText(m.text)}</div>`}</div>`;
     } else html += botRows(m, i, c, { cont, showTime });
   });
   box.innerHTML = html
@@ -813,7 +872,8 @@ async function openChat(id) {
   currentId = id; const c = cur();
   messages = (await DB.get('chat:' + id)) || [];
   const greet = activeConcept(c)?.greeting || c.greeting;
-  if (!messages.length && greet) { messages.push({ role: 'assistant', text: greet, ts: Date.now() }); await saveMsgs(); }
+  if (!messages.length && greet) { messages.push({ role: 'assistant', text: greet, ts: Date.now() }); await saveMsgs(); c.lastText = greet.split('\n')[0].slice(0, 60); c.updatedAt = Date.now(); }
+  if (!c.hasRoom) { c.hasRoom = true; saveChars(); }
   $('#emptyView').style.display = 'none'; $('#chatView').style.display = 'flex';
   $('#chName').textContent = c.name; $('#chAvatar').innerHTML = avatarHTML(c);
   renderConceptChip(); renderMoodChip(); applyBg(c);
@@ -826,9 +886,10 @@ async function openChat(id) {
 }
 
 /* ================= 대화 ================= */
-async function send(regen = false) {
+async function send(regen = false, payMsg = null) {
   if (busy) return; const c = cur(); if (!c) return;
-  if (!regen) {
+  if (payMsg) { messages.push({ ...payMsg, ts: Date.now(), read: false }); }
+  else if (!regen) {
     const text = $('#input').value.trim();
     if (!text && !pendingImage) return;
     messages.push({ role: 'user', text, image: pendingImage, ts: Date.now(), read: false });
@@ -878,6 +939,7 @@ async function send(regen = false) {
     if (!reply) reply = await gen('\n\n[주의] 바로 전과 같은 말을 반복했다. 완전히 다른 새 문장으로, 상대의 마지막 말에 직접 답해라.');
     streamText = '';
     if (!reply) throw new Error('같은 답장만 반복돼서 멈췄어요. 대화 내역을 지우거나 다른 모델을 써보세요.');
+    chatMsgs.forEach(m => { if (m.pay && !m.pay.received) m.pay.received = true; }); // 캐릭터가 송금 받음
     chatMsgs.push({ role: 'assistant', text: reply, ts: Date.now() });
     const viewing = isViewing(chatId);
     if (!viewing) c.unread = (c.unread || 0) + splitLines(reply).length;
@@ -1007,7 +1069,7 @@ $('#charList').onclick = e => { if (charLongPressed) { charLongPressed = false; 
 /* 캐릭터 꾹 누르기(PC는 우클릭) → 복제·편집·삭제 */
 function openCharMenu(id) {
   const c = characters.find(x => x.id === id); if (!c) return;
-  charMenuId = id; $('#cmTitle').textContent = c.name;
+  charMenuId = id; $('#cmTitle').textContent = c.name; $('#cmFav').textContent = c.favorite ? '즐겨찾기 해제' : '즐겨찾기 추가';
   if (navigator.vibrate) navigator.vibrate(15);
   openM('#mCharMenu');
 }
@@ -1035,6 +1097,7 @@ $('#cmDup').onclick = async () => {
   characters.push(copy); await saveChars(); renderList();
   openCharEditor(copy); toast('복제했어요. 이름이랑 설정을 바꿔서 저장하세요');
 };
+$('#cmFav').onclick = async () => { closeM($('#cmFav')); const c = characters.find(x => x.id === charMenuId); if (!c) return; c.favorite = !c.favorite; await saveChars(); renderList(); toast(c.favorite ? '즐겨찾는 친구에 추가했어요' : '즐겨찾기에서 뺐어요'); };
 $('#cmEdit').onclick = () => { closeM($('#cmEdit')); const c = characters.find(x => x.id === charMenuId); if (c) openCharEditor(c); };
 $('#cmDel').onclick = async () => {
   closeM($('#cmDel'));
@@ -1277,8 +1340,13 @@ $('#memClearChat').onclick = async () => {
   const c = cur(); messages = []; c.summarizedUpTo = 0; c.lastText = ''; await saveMsgs(); await saveChars(); closeM($('#memClearChat')); openChat(c.id); };
 
 /* ---- 내 정보 ---- */
-$('#btnMe').onclick = () => { $('#meName').value = me.name; $('#meAbout').value = me.about; openM('#mMe'); };
-$('#meSave').onclick = async () => { me = { name: $('#meName').value.trim(), about: $('#meAbout').value.trim() }; await DB.set('me', me); closeM($('#meSave')); toast('저장했어요'); };
+let editMeAvatar = null;
+const showMeAv = () => { $('#meAvatarPrev').innerHTML = editMeAvatar ? `<img src="${editMeAvatar}">` : '나'; };
+$('#btnMe').onclick = () => { $('#meName').value = me.name || ''; $('#meAbout').value = me.about || ''; $('#meStatus').value = me.statusMsg || ''; editMeAvatar = me.avatar || null; showMeAv(); openM('#mMe'); };
+$('#meAvatarBtn').onclick = () => $('#meAvatarFile').click();
+$('#meAvatarFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; openCropper(await fileToDataURL(f, 2048, 0.92), out => { editMeAvatar = out; showMeAv(); }); };
+$('#meAvatarPrev').onclick = () => { if (editMeAvatar) openCropper(editMeAvatar, out => { editMeAvatar = out; showMeAv(); }); };
+$('#meSave').onclick = async () => { me = { ...me, name: $('#meName').value.trim(), about: $('#meAbout').value.trim(), statusMsg: $('#meStatus').value.trim(), avatar: editMeAvatar }; await DB.set('me', me); closeM($('#meSave')); renderFriends(); toast('저장했어요'); };
 
 /* ---- 설정 ---- */
 const KEY_HINT = {
@@ -1439,11 +1507,22 @@ function openProfile(c) {
   $('#pvPhoto').innerHTML = c.avatar ? `<img src="${c.avatar}">` : esc((c.name || '?').slice(0, 1));
   $('#pvName').textContent = c.name;
   $('#pvStatus').textContent = c.statusMsg || c.tagline || '';
+  $('#pvChat').style.display = ''; $('#pvFav').style.display = '';
+  $('#pvFav').textContent = c.favorite ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기';
+  openM('#mProfile');
+}
+function openMyProfile() {
+  profileId = '__me';
+  $('#pvPhoto').innerHTML = me.avatar ? `<img src="${me.avatar}">` : esc((me.name || '나').slice(0, 1));
+  $('#pvName').textContent = me.name || '나';
+  $('#pvStatus').textContent = me.statusMsg || '';
+  $('#pvChat').style.display = 'none'; $('#pvFav').style.display = 'none';
   openM('#mProfile');
 }
 document.addEventListener('click', e => { if (e.target.closest('.profile-open')) openProfile(cur()); });
-$('#pvChat').onclick = () => { $('#mProfile').classList.remove('show'); if (currentId !== profileId) openChat(profileId); };
-$('#pvEdit').onclick = () => { $('#mProfile').classList.remove('show'); const c = characters.find(x => x.id === profileId); if (c) openCharEditor(c); };
+$('#pvChat').onclick = () => { $('#mProfile').classList.remove('show'); if (!isViewing(profileId)) openChat(profileId); };
+$('#pvEdit').onclick = () => { $('#mProfile').classList.remove('show'); if (profileId === '__me') { $('#btnMe').click(); return; } const c = characters.find(x => x.id === profileId); if (c) openCharEditor(c); };
+$('#pvFav').onclick = async () => { const c = characters.find(x => x.id === profileId); if (!c) return; c.favorite = !c.favorite; await saveChars(); renderList(); $('#pvFav').textContent = c.favorite ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기'; };
 
 /* ===== 대화 검색 ===== */
 $('#btnSearch').onclick = () => { $('#searchInput').value = ''; $('#searchResults').innerHTML = '<div class="hint">검색어를 입력하세요.</div>'; openM('#mSearch'); setTimeout(() => $('#searchInput').focus(), 50); };
@@ -1491,6 +1570,79 @@ async function maybeUpdateStatus(c) {
     if (out) { c.statusMsg = out; c.statusDay = today; await saveChars(); }
   } catch (e) { console.warn('status', e); } finally { statusBusy = false; }
 }
+
+/* ===== 탭 (친구 / 채팅) ===== */
+let currentTab = 'friends';
+function setTab(t) {
+  currentTab = t;
+  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('#paneFriends').style.display = t === 'friends' ? '' : 'none';
+  $('#paneChats').style.display = t === 'chats' ? '' : 'none';
+  $('#tabTitle').textContent = t === 'friends' ? '친구' : '채팅';
+  $('#btnAddChar').style.display = t === 'friends' ? '' : 'none';
+}
+document.querySelector('.tabbar').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); };
+function updateTabBadge() {
+  const n = characters.reduce((a, c) => a + (c.unread || 0), 0), el = $('#tabBadge');
+  el.style.display = n ? 'grid' : 'none'; el.textContent = n > 99 ? '99+' : n;
+}
+function friendRow(c) {
+  return `<div class="friend-item" data-id="${c.id}"><div class="avatar">${avatarHTML(c)}</div>
+    <div class="f-text"><div class="fi-name">${esc(c.name)}</div>${c.statusMsg || c.tagline ? `<div class="fi-status">${esc(c.statusMsg || c.tagline)}</div>` : ''}</div></div>`;
+}
+function renderFriends() {
+  const box = $('#friendList'); if (!box) return;
+  const all = [...characters].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ko'));
+  const favs = all.filter(c => c.favorite);
+  box.innerHTML = `<div class="f-me" id="fMe"><div class="avatar">${me.avatar ? `<img src="${me.avatar}">` : esc((me.name || '나').slice(0, 1))}</div>
+      <div class="f-text"><div class="fi-name" style="font-size:16px">${esc(me.name || '나')}</div><div class="fi-status">${esc(me.statusMsg || '상태메시지를 입력해 보세요')}</div></div></div>`
+    + (favs.length ? `<div class="f-sec">즐겨찾는 친구 ${favs.length}</div>` + favs.map(friendRow).join('') : '')
+    + `<div class="f-sec">친구 ${all.length}</div>`
+    + (all.length ? all.map(friendRow).join('') : `<div class="empty" style="padding:30px 16px;line-height:1.7">아직 친구가 없어요.<br>오른쪽 위 친구 추가 버튼으로 캐릭터를 만들어 보세요.</div>`);
+}
+// 친구 누르기 → 프로필, 꾹 누르기 → 메뉴
+(function () {
+  const box = $('#friendList'); let t = null, long = false;
+  box.addEventListener('click', e => {
+    if (long) { long = false; return; }
+    if (e.target.closest('#fMe')) { openMyProfile(); return; }
+    const it = e.target.closest('.friend-item'); if (it) openProfile(characters.find(c => c.id === it.dataset.id));
+  });
+  box.addEventListener('pointerdown', e => { const it = e.target.closest('.friend-item'); if (!it) return; long = false; clearTimeout(t); t = setTimeout(() => { t = null; long = true; openCharMenu(it.dataset.id); }, 480); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => box.addEventListener(ev, () => { clearTimeout(t); t = null; }));
+  box.addEventListener('pointermove', e => { if (t && Math.abs(e.movementX) + Math.abs(e.movementY) > 6) { clearTimeout(t); t = null; } });
+  box.addEventListener('contextmenu', e => { const it = e.target.closest('.friend-item'); if (!it) return; e.preventDefault(); clearTimeout(t); t = null; long = true; openCharMenu(it.dataset.id); setTimeout(() => { long = false; }, 400); });
+  $('#paneFriends').addEventListener('scroll', () => { clearTimeout(t); t = null; }, { passive: true });
+})();
+setTab('friends');
+
+/* ===== Like Pay (가상 용돈) ===== */
+const won = n => (n || 0).toLocaleString('ko-KR');
+function payCard(m, i, c) {
+  return `<div class="bubble paycard" data-i="${i}"><div class="pc-top"><div class="pc-ico">₩</div><div><div class="pc-amt">${won(m.pay.amount)}원</div>${m.pay.memo ? `<div class="pc-memo">${esc(m.pay.memo)}</div>` : ''}</div></div>
+    <div class="pc-foot"><span>Like Pay 송금</span><span>${m.pay.received ? `${esc(c?.name || '')}님이 받음` : '받는 중'}</span></div></div>`;
+}
+function payAmountVal() { return parseInt(($('#payAmount').value || '').replace(/[^0-9]/g, ''), 10) || 0; }
+function showPayAmount(n) { $('#payAmount').value = n ? won(n) : ''; }
+$('#btnPay').onclick = () => {
+  const c = cur(); if (!c) return;
+  if (me.wallet == null) me.wallet = 1000000;
+  $('#payTo').textContent = `${c.name}에게 보내기`; $('#payBalance').textContent = won(me.wallet);
+  showPayAmount(0); $('#payMemo').value = ''; openM('#mPay');
+};
+$('#payAmount').addEventListener('input', () => showPayAmount(payAmountVal()));
+document.querySelector('.pay-quick').onclick = e => { const a = +e.target.dataset.add; if (a) showPayAmount(payAmountVal() + a); };
+$('#payCharge').onclick = async () => { me.wallet = (me.wallet || 0) + 1000000; await DB.set('me', me); $('#payBalance').textContent = won(me.wallet); toast('Like머니 100만 원을 충전했어요 (가상)'); };
+$('#paySend').onclick = async () => {
+  const amt = payAmountVal(), memo = $('#payMemo').value.trim(), c = cur();
+  if (!amt) return toast('보낼 금액을 입력하세요');
+  if (amt > (me.wallet || 0)) return toast('Like머니가 부족해요. 충전해 주세요');
+  if (busy) return toast('답장을 받은 뒤에 보내주세요');
+  me.wallet -= amt; await DB.set('me', me);
+  c.paidTotal = (c.paidTotal || 0) + amt;
+  $('#mPay').classList.remove('show');
+  send(false, { role: 'user', text: `[Like Pay 송금] ${won(amt)}원을 보냈어.${memo ? ' 메모: ' + memo : ''}`, pay: { amount: amt, memo, received: false } });
+};
 </script>
 </body>
 </html>
