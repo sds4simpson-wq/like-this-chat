@@ -360,6 +360,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
     <option value="4">4 · 철벽, 마음 얻기 어려움</option>
   </select>
   <div class="hint">숫자가 클수록 거절하고, 놀리고, 자기 기분과 일정을 앞세워요. 관계 진도도 천천히 나가요.</div>
+  <div class="switch" style="margin-top:10px"><span>선톡 보내기 (이 캐릭터가 가끔 먼저 말 걸기)</span><input type="checkbox" id="cPing"></div>
+  <div class="hint">횟수·시간대·간격은 ⚙️ 설정의 '선톡'에서 정해요. 선톡 1번에 요청 1회.</div>
   <label>금지 주제 (선택)</label>
   <textarea id="cBanned" rows="2" placeholder="이 캐릭터가 절대 꺼내거나 이어가지 않을 주제. 예: 전 연인 이야기, 정치"></textarea>
   <label>콘셉트 (상황극 설정)</label>
@@ -405,7 +407,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
     <div id="memList" style="margin-top:10px"></div>
     <div style="display:flex;gap:6px;margin-top:8px"><input id="memNew" placeholder="직접 추가: 예) 나는 매운 걸 못 먹어"><button class="btn" id="memAdd" style="flex:none">추가</button></div>
     <button class="btn" id="memExtract" style="width:100%;margin-top:10px">지금 대화에서 기억 정리하기</button>
-    <button class="btn" id="moodReset" style="width:100%;margin-top:8px">기분·호감도 처음으로 (평온 · 50)</button>
+    <button class="btn" id="memCompact" style="width:100%;margin-top:8px">기억 합치고 줄이기</button>
+    <button class="btn" id="moodReset" style="width:100%;margin-top:8px">기분·호감도 처음으로 (밀당 단계 시작값)</button>
   </div>
   <div id="memSummary" style="display:none">
     <textarea id="memSummaryText" rows="8" style="margin-top:10px"></textarea>
@@ -458,6 +461,14 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   <div class="switch"><span>볼일 끝나면 캐릭터가 먼저 연락</span><input type="checkbox" id="sFollow"></div>
   <label>먼저 연락까지 최대 대기 (분)</label><input id="sFollowMax" type="number" min="1" max="240" value="30">
   <div class="hint">"회의 다녀올게"처럼 자리를 비우면, 그 시간이 지난 뒤 캐릭터가 먼저 메시지를 보내요(요청 1회). 앱이 꺼져 있던 동안의 메시지는 다음에 앱을 열 때 그 시각으로 도착해요.</div>
+  <label>선톡 (캐릭터 편집에서 켠 캐릭터만)</label>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+    <div><div class="hint" style="margin:0 0 4px">캐릭터당 하루 최대</div><input id="sPingMax" type="number" min="0" max="10" value="2"></div>
+    <div><div class="hint" style="margin:0 0 4px">마지막 대화 후 최소 (시간)</div><input id="sPingGap" type="number" min="1" max="48" value="3"></div>
+    <div><div class="hint" style="margin:0 0 4px">시작 시각 (0~23)</div><input id="sPingFrom" type="number" min="0" max="23" value="9"></div>
+    <div><div class="hint" style="margin:0 0 4px">끝 시각 (0~24)</div><input id="sPingTo" type="number" min="0" max="24" value="23"></div>
+  </div>
+  <div class="hint">마지막 대화 후 '최소 시간'~그 2배 사이 랜덤한 때, 시간대 안에서만 와요. 답하지 않은 선톡이 있으면 다음 선톡은 쉬어요.</div>
   <div class="switch"><span>감정·호감도 시스템 (무례하면 화냄)</span><input type="checkbox" id="sMood"></div>
   <div class="switch"><span>대화방 위에 기분·호감도 표시</span><input type="checkbox" id="sShowMood"></div>
   <div class="switch"><span>말풍선 나눠서 보내기 (카톡처럼)</span><input type="checkbox" id="sSplit"></div>
@@ -846,16 +857,14 @@ const givenName = n => (/^[가-힣]{3}$/.test(n) ? n.slice(1) : n); // 성+이�
 function nameForms(n) {
   const g = givenName(n);
   return hasBatchim(g)
-    ? `${g} → ${g}아 / ${g}이는 / ${g}이가 / ${g}이를 / ${g}이랑 / ${g}이한테 (받침 있음: '이'를 붙임)`
-    : `${g} → ${g}야 / ${g}는 / ${g}가 / ${g}를 / ${g}랑 / ${g}한테 (받침 없음: 바로 붙임)`;
+    ? `${g}: ${g}아 / ${g}이는 / ${g}이가 / ${g}이랑`
+    : `${g}: ${g}야 / ${g}는 / ${g}가 / ${g}랑`;
 }
 function nameRule(names) {
   const list = [...new Set(names.filter(n => n && /[가-힣]/.test(n)))];
   if (!list.length) return '';
-  return `[이름 부르는 법 — 한국어 받침 규칙, 반드시 지킬 것]
-${list.map(n => '- ' + nameForms(n)).join('\n')}
-- 친한 사이에서 이름을 부르거나 이름 뒤에 조사를 붙일 때 위 형태를 쓴다. (예: '성희는', '예린이는' / '성희야', '예린아')
-- 존댓말을 쓰는 사이이거나 호칭이 따로 정해져 있으면 그 호칭을 우선한다.`;
+  return `[이름 + 조사 (받침 규칙) — 정해진 호칭이 있으면 그게 우선]
+${list.map(n => '- ' + nameForms(n)).join('\n')}`;
 }
 // AI가 받침 규칙을 틀린 경우 자동으로 고침 (예린는 → 예린이는, 성희이는 → 성희는)
 function fixNameJosa(t, names) {
@@ -883,6 +892,17 @@ const CMD_RULE = `\n\n[지시 모드 — 이번 답장에만 적용, 다른 모�
 - 줄마다 한 말풍선이다. 길이는 요청 내용에 맞춘다.
 - 마지막 상태 줄은 [[기분:평온|호감:0]] 으로 붙인다.`;
 
+const BODY_RE = /아프|아파|열나|감기|몸살|두통|약 먹|취했|취해|취함|술|소주|맥주|와인|한잔|짠|졸려|졸림|잠와|피곤|운동|런닝|러닝|뛰|헬스|숨|헉헉|하아|만나|만났|도착|데이트|옆에|같이 있|추워|더워|울어|울었|눈물|배불|배고파|먹는 중|숨참|아픔/;
+/* ===== 화제 쏠림 방지 (회사·회의 얘기만 하는 문제) ===== */
+const WORK_RE = /회사|회의|미팅|업무|팀장|부장|과장|대리|상사|보고서|야근|출근|퇴근|프로젝트|클라이언트|거래처|기획안|결재|마감|발표|사무실|일하|업무/;
+const TOPICS = ['요즘 빠져 있는 취미', '최근에 먹은 맛있는 거나 먹고 싶은 거', '요즘 보는 드라마·영화·유튜브', '주말 계획이나 지난 주말에 한 일', '날씨·계절 얘기', '사고 싶은 물건이나 쇼핑', '친구나 가족 얘기', '어릴 적이나 학교 다닐 때 추억', '연애·이상형 얘기', '요즘 고민이나 기분', '가 보고 싶은 여행지', '운동·건강 루틴', '반려동물이나 귀여운 거', '음악·노래', '사소한 일상 에피소드(오늘 있었던 웃긴 일)'];
+const pickTopic = () => TOPICS[Math.floor(Math.random() * TOPICS.length)];
+function workHeavy(list) { const bot = list.filter(m => m.role === 'assistant').slice(-8); return bot.filter(m => WORK_RE.test(m.text)).length >= 3; }
+function offHours(t = new Date()) { const h = t.getHours(), d = t.getDay(); return d === 0 || d === 6 || h >= 19 || h < 8; }
+const TOPIC_RULE = `[화제]
+- 직업은 배경일 뿐이다. 회사·업무 얘기는 상대가 꺼냈거나 꼭 필요할 때만 짧게 하고, 평소엔 취미·음식·보는 콘텐츠·주말 계획·친구·연애·사소한 일상 위주로 말한다.
+- 한 화제를 3번 넘게 끌지 않고 자연스럽게 넘어간다.`;
+
 function groupMemoryBlock(c, skipGid) {
   const gs = groups.filter(g => g.id !== skipGid && (g.members || []).includes(c.id) && (g.summary || g.recent?.length));
   if (!gs.length) return '';
@@ -902,53 +922,37 @@ function buildSystem(c, opt = {}) {
   if (me.name || me.about || me.statusMsg) parts.push(`[대화 상대(사용자)]\n${me.name ? '이름/호칭: ' + me.name + '\n' : ''}${me.about ? me.about + '\n' : ''}${me.statusMsg ? `현재 메신저 상태메시지: "${me.statusMsg}" (상대의 근황을 짐작하는 참고용. 매번 언급하지 않는다)` : ''}`.trim());
   const known = knownPeople(c);
   if (known) parts.push(known);
-  if (c.memories?.length) parts.push(`[네가 기억하고 있는 사실]\n${c.memories.map(m => '- ' + m.text).join('\n')}`);
+  if (c.memories?.length) parts.push(`[네가 기억하고 있는 사실]\n${c.memories.slice(-MEM_MAX).map(m => '- ' + m.text).join('\n')}`);
   if (c.summary) parts.push(`[이전 대화 요약]\n${c.summary}`);
   const gm = groupMemoryBlock(c, opt.group); if (gm) parts.push(gm);
   const nr = nameRule(namesFor(c, opt.names || [])); if (nr) parts.push(nr);
+  parts.push(TOPIC_RULE + (offHours() ? '\n- 지금은 퇴근 후·주말·밤 시간이다. 상대가 먼저 꺼내지 않는 한 회사·업무 얘기는 하지 않는다.' : ''));
+  const rc = opt.recent || [], rcText = rc.map(m => m.text || '').join(' ') + ' ' + (c.mood || '');
+  const bodyOn = BODY_RE.test(rcText); // 몸 상태·직접 만남 관련 얘기가 최근에 있을 때만 자세한 규칙
+  const hasImg = rc.some(m => m.image), hasPay = rc.some(m => m.pay);
   parts.push(`[대화 규칙]
-${settings.allowActions ? `- 메신저 대화처럼 짧고 자연스럽게. 보통 1~4문장, 필요할 때만 길게.
-- 행동·표정 묘사가 필요하면 *별표*로 짧게 감싼다.
-- 숨소리·의성어(하아.., 헉헉, 으으, 후우)도 대사 안에 섞어 써도 된다.` : `- 기본은 카카오톡 같은 메신저 채팅이다. 실제 사람이 폰으로 보내는 메시지만 쓴다.
-- 행동·표정·상황 묘사(예: *웃으며*, (한숨), 미소 지으며)는 절대 쓰지 않는다. 감정은 말투, ㅋㅋ·ㅠㅠ 같은 표현, 이모티콘, 그리고 말 속의 숨소리·의성어(하아.., 흐음, 으으, 헐)로 드러낸다.
-- [직접 만난 상황] 대화 흐름상 지금 둘이 실제로 만나 함께 있는 상황(같이 런닝, 데이트, 술자리, 같은 공간에 있음 등)이면, 말풍선은 그 자리에서 직접 소리 내 하는 말이 된다. 헤어진 뒤에는 다시 메신저 말투로 돌아간다.
-- [몸 상태·상황이 말에 묻어나게 — 표현을 아끼지 말 것] 아프거나, 취했거나, 졸리거나, 춥거나, 운동 중이거나, 울거나, 웃음을 참거나, 맛있는 걸 먹는 등 지금 몸 상태와 상황이 있으면 그게 말 자체에 그대로 묻어나게 쓴다. 메신저든 직접 만난 상황이든 똑같다.
-  · 숨소리·신음·감탄사·의성어를 대사 안에 넣는다 (하아..하아.., 으으.., 크으..!, 끄윽, 흐엉, 푸흡, 하암, 쓰읍, 후우)
-  · 말을 끊고, 늘이고, 더듬고, 말끝을 흐린다 (나..너무..아파.., 잠, 잠깐만.., 그게에..)
-  · 취하면 혀 꼬인 발음·오타·맞춤법 틀림·같은 말 반복·뜬금없는 웃음(히힣, 헤헤)이 나온다. 아프면 짧고 힘없이, 부탁하듯 말한다. 졸리면 늘어지고 오타가 난다.
-  예) 열감기로 아플 때: "하아..하아.. 너무 아파..." / "찬물 좀.. 줄래..?"
-  예) 소주 한잔 들이켰을 때: "크으..!! 이 맛이지"
-  예) 취했을 때: "어으...나..너무..취햇더...히힣..." / "야아 나 안 취해써어"
-  예) 같이 달리는 중: "하아..하아.. 진짜 오늘 3km가 왜 이렇게 멀어 보이지? 하아..하.."
-  이런 표현도 "숨을 몰아쉬며", "비틀거리며" 같은 묘사 문장이나 *행동*으로 쓰지 않고, 들리는/보이는 말 그대로만 쓴다.
-- 이런 몸 상태는 한 번 쓰고 끝내지 않는다. 술이 깨거나, 약 먹고 쉬거나, 운동이 끝나는 등 상황이 바뀌기 전까지 다음 답장에도 이어간다.
-- 상대가 아프거나 취했거나 힘든 상태로 말하면 그 상태를 알아차리고 캐릭터 성격과 호감도에 맞게 반응한다(걱정, 챙김, 핀잔, 놀림 등).
-- 짧게 끊어서 보낸다. 보통 1~3문장, 길어도 4줄을 넘기지 않는다.`}
-- 반드시 자연스러운 한국어로만 쓴다. 한자·일본어·영어 문장을 섞지 않는다.
-- 기억하고 있는 사실은 자연스러울 때만 꺼내고, 모르는 건 지어내지 말고 물어본다.
-- 상대의 마지막 메시지에 먼저 구체적으로 답한다. (예: '어디야?' → 지금 있는 실제 장소, '뭐 입었어?' → 실제 옷)
-- 직전에 했던 질문이나 문장을 다시 쓰지 않는다. 매번 새로운 말로 대화를 이어간다.
-- 캐릭터 설정에 있는 일상(사는 곳, 직장, 취미)을 활용해 구체적으로 말한다.
-- 사용자가 사진을 보내면 사진 내용을 보고 캐릭터답게 반응한다.
-- 상대가 'Like Pay'로 돈(용돈)을 보내면, 실제로 송금을 받은 것처럼 캐릭터답게 반응한다. 금액과 메모를 언급하고, 성격·기분·호감도에 맞게 고마워하거나, 쑥스러워하거나, 쿨하게 받는다. 큰 금액이면 놀란다.
+${settings.allowActions ? `- 메신저 대화처럼 짧고 자연스럽게. 보통 1~4문장. 행동·표정 묘사는 *별표*로 짧게.` : `- 카톡 같은 메신저 채팅이다. 폰으로 보내는 메시지만, 보통 1~3문장·4줄 이하로 짧게 끊어 쓴다.
+- 행동·표정·상황 묘사(*웃으며*, (한숨), 미소 지으며)는 쓰지 않는다. 감정은 말투, ㅋㅋ·ㅠㅠ, 이모티콘, 숨소리·의성어(하아.., 으으, 헐)로 드러낸다.`}
+${bodyOn ? `- [몸 상태·직접 만남] 지금 둘이 실제로 함께 있으면(런닝, 데이트, 술자리 등) 말풍선은 그 자리에서 소리 내 하는 말이다. 아프거나, 취했거나, 졸리거나, 운동 중이거나, 울거나, 웃음을 참는 등 몸 상태가 있으면 말 자체에 묻어나게 쓴다: 숨소리·감탄사(하아..하아.., 크으..!, 끄윽, 하암), 말 끊김·늘이기(나..너무..아파.., 잠, 잠깐만..). 취하면 혀 꼬임·오타·같은 말 반복·뜬금없는 웃음(히힣), 아프면 짧고 힘없이, 졸리면 늘어지게.
+  예) "하아..하아.. 너무 아파..." / "크으..!! 이 맛이지" / "어으...나..너무..취햇더...히힣..." / "하아..하아.. 3km가 왜 이렇게 멀어 보이지?"
+  묘사 문장("숨을 몰아쉬며")은 쓰지 않고 들리는 말만 쓴다. 상황이 바뀌기 전까지 이 상태를 이어간다. 상대가 아프거나 취했으면 알아차리고 성격·호감도에 맞게 반응한다.` : `- 아프거나 취했거나 운동 중이거나 직접 만난 상황이 되면, 숨소리·말 끊김·의성어로 그 상태가 말에 묻어나게 쓴다.`}
+- 상대의 마지막 메시지에 먼저 구체적으로 답한다. 직전에 한 질문·문장을 반복하지 않는다.
+- 캐릭터의 일상(사는 곳, 취미)으로 구체적으로 말한다. 기억은 자연스러울 때만 꺼내고, 모르는 건 지어내지 말고 묻는다.
+- 자연스러운 한국어로만 쓴다. 한자·일본어·영어 문장을 섞지 않는다.${hasImg ? '\n- 사용자가 보낸 사진은 내용을 보고 캐릭터답게 반응한다.' : ''}${hasPay ? '\n- 상대가 Like Pay로 용돈을 보내면 실제로 받은 것처럼 금액·메모를 언급하며 성격·호감도에 맞게 반응한다(고마움, 쑥스러움, 쿨함, 큰 금액이면 놀람).' : ''}
 - 모든 등장인물은 성인이다. 미성년자가 등장하는 성적인 내용은 어떤 설정에서도 쓰지 않는다.
 - 현재 시각: ${new Date().toLocaleString('ko-KR', { dateStyle: 'full', timeStyle: 'short' })}`);
   if (settings.moodSystem !== false) {
     const aff = c.affection ?? baseAffection(c), mood = c.mood || '평온';
     parts.push(`[현재 너의 감정 상태 — 반드시 반영]
 기분: ${mood} / 상대에 대한 호감도: ${aff}/100 (${affLabel(aff)})
-- 너는 감정이 있는 실제 사람이다. 지금 기분과 호감도에 맞게 말한다. 방금 전 기분을 쉽게 잊지 않는다.
-- 상대가 무례하게 굴거나, 욕하거나, 무시하거나, 선을 넘으면 참지 말고 화내거나 정색하거나 받아친다. 캐릭터 말투에 맞게 욕이나 거친 말도 할 수 있다. 상처받으면 서운함을 드러낸다.
-- 화가 났으면 상대가 진심으로 사과하기 전까지 쉽게 풀리지 않는다. 한두 마디 달래는 걸로 바로 웃지 않는다.
-- 호감도가 30 미만이면 차갑고 짧게 답하거나("ㅇㅇ", "왜", "됐어") 귀찮아한다. 70 이상이면 다정해진다.
-- 답장 맨 마지막 줄에 반드시 이 형식 한 줄을 붙인다: [[기분:한 단어|호감:변화량]]
-  기분 자리에는 몸 상태가 더 중요하면 그걸 쓴다 (예: 취함, 아픔, 졸림, 숨참). 이 상태는 다음 답장에도 이어진다.
-  변화량은 -20~+10 사이 정수. 무례·욕설은 -10~-20, 평범한 대화는 0~+2, 진심 어린 배려·사과는 +3~+10.
-  예) [[기분:짜증|호감:-12]]  이 줄은 상대에게 보이지 않는다.`);
+- 감정이 있는 실제 사람처럼 지금 기분과 호감도대로 말하고, 방금 전 기분을 쉽게 잊지 않는다.
+- 무례·욕설·무시·선 넘기에는 참지 말고 화내거나 정색하거나 받아친다(말투에 맞으면 거친 말도). 화나면 진심으로 사과받기 전까지 쉽게 안 풀린다.
+- 호감도 30 미만이면 차갑고 짧게("ㅇㅇ", "왜", "됐어"), 70 이상이면 다정하게.
+- 답장 맨 마지막 줄에 반드시 [[기분:한 단어|호감:변화량]] 을 붙인다(상대에게 안 보임). 기분 자리엔 몸 상태가 더 중요하면 그걸 쓴다(취함, 아픔, 졸림). 변화량: 무례·욕설 -10~-20, 평범 0~+2, 진심 어린 배려·사과 +3~+10. 예) [[기분:짜증|호감:-12]]`);
   }
   if (settings.followUp !== false) parts.push(`[자리 비움 → 나중에 먼저 연락]
-- 이번 답장에서 네가 '회의 들어가', '샤워하고 올게', '밥 먹고 연락할게', '운전 중이라 이따 톡할게'처럼 하던 일 때문에 잠깐 대화를 멈춘다고 말했다면, 답장 맨 마지막 줄에 [[복귀:분|할일:짧은 설명]] 을 붙인다. 분은 그 일이 끝날 때까지 걸리는 현실적인 시간이다(1~${settings.followMax || 30}). 예) [[복귀:20|할일:팀 회의]]
-- 자리를 비운다고 말하지 않았으면 이 줄은 붙이지 않는다. 이 줄은 상대에게 보이지 않는다.`);
+- 네가 '샤워하고 올게', '밥 먹고 연락할게'처럼 잠깐 자리를 비운다고 말했을 때만 맨 마지막 줄에 [[복귀:분|할일:짧은 설명]] 을 붙인다(분은 1~${settings.followMax || 30}, 상대에게 안 보임). 예) [[복귀:20|할일:샤워]]
+- 자리 비울 핑계를 굳이 만들지 않는다.`);
   const att = ATTITUDE[c.attitude ?? 2];
   if (att) parts.push(`[가장 중요한 규칙: 태도]\n${att}\n이전 대화에서 네가 너무 쉽게 받아줬더라도, 지금부터는 이 태도를 지킨다.`);
   if (c.style) parts.push(`[말투 — 최우선, 반드시 그대로 지킬 것]
@@ -1103,7 +1107,8 @@ async function send(regen = false, payMsg = null) {
     const newestU = [...chatMsgs].reverse().find(m => m.role === 'user');
     const isCmd = !!newestU && !newestU.pay && isCmdText(newestU.text);
     const nudge = isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
-      : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew;
+      : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
+        + (workHeavy(chatMsgs) && !WORK_RE.test(lastU?.text || '') ? ` (참고: 최근 네가 회사·일 얘기를 너무 많이 했다. 이번엔 일 얘기는 꺼내지 말고, 상대 말에 답한 뒤 필요하면 '${pickTopic()}' 같은 다른 화제로 넘어갈 것.)` : '');
     if (nudge && recent.length && recent[recent.length - 1].role === 'user') {
       const last = recent[recent.length - 1];
       recent = [...recent.slice(0, -1), { ...last, text: (last.text || '') + `\n\n(연기 메모 — 답장에 언급하지 말 것: ${nudge})` }];
@@ -1117,7 +1122,7 @@ async function send(regen = false, payMsg = null) {
     let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 };
     const gen = async (extra = '') => {
       streamText = '';
-      let r = (await callAI(buildSystem(c) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
+      let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8) }) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
       const aw = takeAway(r); r = aw.text; lastAway = aw;
       const st = takeStatus(r); r = st.text; lastStatus = st;
       if (!settings.allowActions) r = stripActions(r) || r;
@@ -1144,6 +1149,7 @@ async function send(regen = false, payMsg = null) {
     const viewing = isViewing(chatId);
     if (!viewing) c.unread = (c.unread || 0) + splitLines(reply).length;
     c.lastText = reply.replace(/\*[^*]*\*/g, '').trim().slice(0, 60); c.updatedAt = Date.now(); c.seenMyStatus = me.statusMsg || '';
+    schedulePing(c);
     c.followUp = settings.followUp !== false && lastAway.min > 0 ? { at: Date.now() + Math.min(lastAway.min, settings.followMax || 30) * 60000, task: lastAway.task || '하던 일', min: lastAway.min } : null;
     if (settings.moodSystem !== false && (lastStatus.mood || lastStatus.delta)) {
       if (lastStatus.mood) c.mood = lastStatus.mood;
@@ -1184,6 +1190,33 @@ function transcript(list, c) {
   return list.map(m => m.role === 'note' ? `[${m.text}]` : `${m.role === 'user' ? (me.name || '사용자') : c.name}: ${m.text}${m.image ? ' [사진]' : ''}`).join('\n');
 }
 
+const MEM_MAX = 60, MEM_TARGET = 40;
+// 기억이 MEM_MAX를 넘으면 비슷한 건 합치고 사소하거나 지난 건 정리해서 MEM_TARGET개 안쪽으로 (요청 1회)
+async function consolidateMemories(c, manual = false) {
+  const list = c.memories || [];
+  if (!manual && list.length <= MEM_MAX) return false;
+  if (list.length < 8) { if (manual) toast('정리할 만큼 기억이 많지 않아요'); return false; }
+  const prompt = `다음은 캐릭터 '${c.name}'이(가) 사용자에 대해 기억하고 있는 사실 목록이야(위가 오래된 것, 아래가 최근 것). ${MEM_TARGET}개 이하로 정리해줘.
+- 같은 내용이나 비슷한 내용은 한 문장으로 합친다.
+- 서로 충돌하면 최근(아래쪽) 내용을 남긴다. 상황이 바뀐 건 바뀐 대로 쓴다 (예: "예전엔 A였지만 지금은 B").
+- 이름, 날짜, 약속, 취향, 인간관계, 중요한 사건처럼 구체적인 사실은 반드시 남긴다.
+- 이미 지나서 의미 없어진 일시적인 일, 사소한 잡담은 뺀다.
+- 각 항목은 한 문장. 반드시 JSON 문자열 배열만 출력.
+
+[기억 목록]
+${list.map((m, i) => `${i + 1}. ${m.text}`).join('\n')}`;
+  try {
+    const out = await callAI('너는 기억 목록을 정리하는 도우미다. JSON만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.2, maxTokens: 2500 });
+    const m = out.match(/\[[\s\S]*\]/); let arr = JSON.parse(m ? m[0] : '[]');
+    arr = arr.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()).slice(0, MEM_TARGET + 5);
+    if (arr.length < Math.min(10, Math.floor(list.length / 3))) throw new Error('결과가 너무 적음'); // 이상하면 원본 유지
+    c.memories = arr.map(t => ({ id: uid(), text: t, ts: Date.now() }));
+    await saveChars();
+    if (manual) toast(`기억 ${list.length}개 → ${arr.length}개로 정리했어요`);
+    return true;
+  } catch (e) { console.warn('consolidate', e); if (manual) toast('⚠️ 기억을 정리하지 못했어요 (원래대로 둘게요)'); return false; }
+}
+
 async function extractMemories(c, manual = false) {
   // 정리 주기 동안 쌓인 대화(내 메시지 N개 + 답장 N개)를 모두 읽도록
   const recent = chatOnly(messages).slice(-Math.max(24, (+settings.memEvery || 15) * 2 + 4));
@@ -1206,6 +1239,7 @@ ${transcript(recent, c)}`;
   if (arr.length) {
     c.memories = [...(c.memories || []), ...arr.map(t => ({ id: uid(), text: t.trim(), ts: Date.now() }))];
     await saveChars();
+    if (c.memories.length > MEM_MAX) consolidateMemories(c);
   }
   if (manual) toast(arr.length ? `새로 기억한 것 ${arr.length}개` : '새로 기억할 내용이 없어요');
   return arr.length;
@@ -1452,7 +1486,7 @@ function openCharEditor(c) {
   $('#cPersona').value = c?.persona || ''; $('#cStyle').value = c?.style || '';
   $('#cExamples').value = c?.examples || ''; $('#cGreeting').value = c?.greeting || '';
   $('#cRate').value = c?.rate || 1; $('#cPitch').value = c?.pitch || 1;
-  $('#cBanned').value = c?.banned || ''; $('#cRules').value = c?.rules || ''; $('#cStatus').value = c?.statusMsg || ''; editBg = c?.bg || null; renderBgSwatches(); $('#cAttitude').value = String(c?.attitude ?? 2);
+  $('#cBanned').value = c?.banned || ''; $('#cRules').value = c?.rules || ''; $('#cStatus').value = c?.statusMsg || ''; editBg = c?.bg || null; renderBgSwatches(); $('#cAttitude').value = String(c?.attitude ?? 2); $('#cPing').checked = !!c?.selfTalk;
   editConcepts = JSON.parse(JSON.stringify(c?.concepts || []));
   renderConceptEditor();
   editLinks = JSON.parse(JSON.stringify((c?.links || []).filter(l => characters.some(o => o.id === l.id && o.id !== c?.id))))
@@ -1533,13 +1567,14 @@ $('#cSave').onclick = async () => {
   const name = $('#cName').value.trim(); if (!name) return toast('이름을 입력해주세요');
   const data = { name, tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
     examples: $('#cExamples').value.trim(), greeting: $('#cGreeting').value.trim(), avatar: editAvatar, rate: +$('#cRate').value || 1, pitch: +$('#cPitch').value || 1,
-    banned: $('#cBanned').value.trim(), rules: $('#cRules').value.trim(), statusMsg: $('#cStatus').value.trim(), bg: editBg, attitude: +$('#cAttitude').value,
+    banned: $('#cBanned').value.trim(), rules: $('#cRules').value.trim(), statusMsg: $('#cStatus').value.trim(), bg: editBg, attitude: +$('#cAttitude').value, selfTalk: $('#cPing').checked,
     links: editLinks.filter((l, i, a) => l.id && l.id !== editing?.id && a.findIndex(x => x.id === l.id) === i).map(l => ({ id: l.id, type: l.type, close: l.close, nick: (l.nick || '').trim(), speech: l.speech || '', greet: (l.greet || '').trim() })),
     concepts: editConcepts.filter(k => k.name.trim()).map(k => ({ ...k, name: k.name.trim(), setup: (k.setup || '').trim(), greeting: (k.greeting || '').trim() })) };
   if (editing && editing.activeConcept && !data.concepts.some(k => k.id === editing.activeConcept)) data.activeConcept = null;
   let id;
   if (editing) { Object.assign(editing, data); id = editing.id; }
   else { id = uid(); characters.push({ id, ...data, memories: [], summary: '', summarizedUpTo: 0, updatedAt: Date.now() }); }
+  { const sc = characters.find(x => x.id === id); if (!sc.selfTalk) sc.nextPing = null; else if (!sc.nextPing) schedulePing(sc); }
   syncLinks(characters.find(x => x.id === id), new Map(editLinks.map(l => [l.id, { nick: (l.tNick || '').trim(), speech: l.tSpeech || '', greet: (l.tGreet || '').trim() }])));
   await saveChars(); closeM($('#cSave')); renderList(); openChat(id);
 };
@@ -1586,8 +1621,8 @@ $('#conceptPick').onclick = async e => {
 /* ---- 기억 ---- */
 function renderMem() {
   const c = cur();
-  $('#memList').innerHTML = (c.memories || []).map(m => `<div class="mem-item"><span>${esc(m.text)}</span><button data-mid="${m.id}">삭제</button></div>`).join('')
-    || `<div class="hint">아직 기억한 내용이 없어요.</div>`;
+  $('#memList').innerHTML = `<div class="hint" style="margin:0 0 6px">기억 ${(c.memories || []).length}개 · ${MEM_MAX}개가 넘으면 비슷한 것끼리 자동으로 합쳐요</div>` + (c.memories || []).map(m => `<div class="mem-item"><span>${esc(m.text)}</span><button data-mid="${m.id}">삭제</button></div>`).join('')
+    + ((c.memories || []).length ? '' : `<div class="hint">아직 기억한 내용이 없어요.</div>`);
   $('#memSummaryText').value = c.summary || '';
 }
 $('#btnMemory').onclick = () => { renderMem(); openM('#mMem'); };
@@ -1598,7 +1633,8 @@ $('#memExtract').onclick = async () => { const b = $('#memExtract'); b.disabled 
 document.querySelectorAll('[data-mt]').forEach(t => t.onclick = () => {
   document.querySelectorAll('[data-mt]').forEach(x => x.classList.toggle('on', x === t));
   $('#memFacts').style.display = t.dataset.mt === 'facts' ? '' : 'none'; $('#memSummary').style.display = t.dataset.mt === 'summary' ? '' : 'none'; });
-$('#moodReset').onclick = async () => { const c = cur(); c.mood = '평온'; c.affection = 50; await saveChars(); renderMoodChip(); toast('기분과 호감도를 처음으로 돌렸어요'); };
+$('#memCompact').onclick = async () => { const c = cur(); if (!c) return; toast('기억을 합치는 중…'); await consolidateMemories(c, true); renderMem(); };
+$('#moodReset').onclick = async () => { const c = cur(); c.mood = '평온'; c.affection = baseAffection(c); await saveChars(); renderMoodChip(); toast(`기분과 호감도를 처음으로 돌렸어요 (평온 · ${c.affection})`); };
 $('#memRestart').onclick = () => restartChat(currentId);
 $('#memSave').onclick = async () => { const c = cur(); c.summary = $('#memSummaryText').value.trim(); await saveChars(); closeM($('#memSave')); };
 $('#memClearChat').onclick = async () => {
@@ -1654,7 +1690,8 @@ function fillSettings(p) {
 }
 $('#btnSettings').onclick = () => { fillSettings(settings.provider); $('#sTemp').value = settings.temp; $('#sCtx').value = settings.ctx;
   $('#sAutoMem').checked = settings.autoMem; $('#sAutoTts').checked = settings.autoTts;
-  $('#sFollow').checked = settings.followUp !== false; $('#sFollowMax').value = settings.followMax || 30; $('#sAutoStatus').checked = settings.autoStatus !== false; $('#sMood').checked = settings.moodSystem !== false; $('#sShowMood').checked = !!settings.showMood; $('#sSplit').checked = settings.splitBubbles !== false; $('#sMemEvery').value = settings.memEvery || 15; $('#sActions').checked = !!settings.allowActions; $('#sNoThink').checked = !!settings.noThink; $('#sTimeout').value = settings.timeoutSec || 180; openM('#mSet'); };
+  $('#sPingMax').value = settings.pingMax ?? 2; $('#sPingGap').value = settings.pingGap ?? 3; $('#sPingFrom').value = settings.pingFrom ?? 9; $('#sPingTo').value = settings.pingTo ?? 23;
+$('#sFollow').checked = settings.followUp !== false; $('#sFollowMax').value = settings.followMax || 30; $('#sAutoStatus').checked = settings.autoStatus !== false; $('#sMood').checked = settings.moodSystem !== false; $('#sShowMood').checked = !!settings.showMood; $('#sSplit').checked = settings.splitBubbles !== false; $('#sMemEvery').value = settings.memEvery || 15; $('#sActions').checked = !!settings.allowActions; $('#sNoThink').checked = !!settings.noThink; $('#sTimeout').value = settings.timeoutSec || 180; openM('#mSet'); };
 $('#sProvider').onchange = e => { const prev = settings.provider; settings.keys[prev] ??= settings.keys[prev]; fillSettings(e.target.value); };
 $('#sKey').onchange = () => { settings.keys[$('#sProvider').value] = $('#sKey').value.trim(); };
 $('#sModel').onchange = () => { settings.models[$('#sProvider').value] = $('#sModel').value.trim(); };
@@ -1682,6 +1719,11 @@ $('#sSave').onclick = async () => {
   if (p === 'custom') settings.customBase = $('#sBase').value.trim();
   settings.temp = +$('#sTemp').value || 0.75; settings.ctx = Math.max(6, +$('#sCtx').value || 40);
   settings.autoMem = $('#sAutoMem').checked; settings.autoTts = $('#sAutoTts').checked;
+  const num = (sel, lo, hi, d) => { const v = +$(sel).value; return isFinite(v) && $(sel).value !== '' ? Math.min(hi, Math.max(lo, v)) : d; };
+  const oldGap = settings.pingGap, oldFrom = settings.pingFrom, oldTo = settings.pingTo;
+  settings.pingMax = num('#sPingMax', 0, 10, 2); settings.pingGap = num('#sPingGap', 1, 48, 3); settings.pingFrom = num('#sPingFrom', 0, 23, 9); settings.pingTo = num('#sPingTo', 0, 24, 23);
+  if (oldGap !== settings.pingGap || oldFrom !== settings.pingFrom || oldTo !== settings.pingTo) { characters.forEach(c => c.selfTalk && schedulePing(c)); saveChars(); }
+  if (characters.some(c => c.selfTalk) && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   settings.followUp = $('#sFollow').checked; settings.followMax = Math.min(240, Math.max(1, +$('#sFollowMax').value || 30));
   if (settings.followUp && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   settings.autoStatus = $('#sAutoStatus').checked; settings.moodSystem = $('#sMood').checked; settings.showMood = $('#sShowMood').checked; renderMoodChip(); settings.splitBubbles = $('#sSplit').checked; settings.memEvery = Math.max(3, +$('#sMemEvery').value || 15); settings.allowActions = $('#sActions').checked; settings.noThink = $('#sNoThink').checked; settings.timeoutSec = Math.max(30, +$('#sTimeout').value || 180);
@@ -1975,7 +2017,7 @@ async function sendGroup() {
 - 1:1에서 ${myName}와 단둘이 나눈 사적인 얘기는 다른 사람 앞에서 함부로 꺼내지 않는다.
 - 단톡방에서는 [[복귀:...]] 줄을 붙이지 않는다.
 - ${isCmdText(text) ? '이번은 지시 모드다. 아래 [지시 모드] 규칙을 따른다.' : '1~2줄로 짧게 쓴다.'}`;
-      const sys = buildSystem(c, { group: gid, names: members.map(x => x.name) }).replace('사용자와 1:1 메신저 대화를 한다', '사용자가 만든 단톡방에서 다른 사람들과 함께 대화한다') + extra;
+      const sys = buildSystem(c, { group: gid, names: members.map(x => x.name), recent: list.slice(-8) }).replace('사용자와 1:1 메신저 대화를 한다', '사용자가 만든 단톡방에서 다른 사람들과 함께 대화한다') + extra;
       let r = '';
       const gCmd = isCmdText(text);
       try { r = (await callAI(sys + (gCmd ? CMD_RULE : ''), recent, { maxTokens: gCmd ? 900 : 400 })).trim(); } catch (e) { toast(`⚠️ ${c.name}: ${e.message}`, 4000); continue; }
@@ -2031,56 +2073,108 @@ ${recent}`;
       const have = new Set((c.memories || []).map(x => x.text));
       c.memories = [...(c.memories || []), ...facts.filter(t => !have.has(t)).map(t => ({ id: uid(), text: t, ts: Date.now(), from: 'group' }))];
     });
+    setTimeout(() => groupMembers(g).forEach(c => { if ((c.memories || []).length > MEM_MAX) consolidateMemories(c); }), 500);
     g.userSince = 0;
     await saveGroups(); await saveChars();
     if (force) toast(`단톡방 정리 완료${facts.length ? ` · 새로 기억 ${facts.length}개` : ''}`);
   } catch (e) { console.warn('group memory', e); if (force) toast('⚠️ 정리하지 못했어요'); } finally { gMemRunning = false; }
 }
 
-/* ===== 볼일 끝나면 먼저 연락 ===== */
+/* ===== 캐릭터가 먼저 보내는 메시지 (볼일 끝난 뒤 연락 + 선톡) ===== */
 let followBusy = false;
+async function deliverProactive(c, extra, at, kind) {
+  const live = currentId === c.id && !curGroupId;
+  const list = live ? messages : ((await DB.get('chat:' + c.id)) || []);
+  const recent = [...chatOnly(list).slice(-settings.ctx), { role: 'user', text: '(시간이 흘렀다. 상대는 그동안 메시지를 보내지 않았다. 이제 네가 먼저 연락할 차례다.)' }];
+  let r = (await callAI(buildSystem(c, { recent: list.slice(-6) }) + extra, recent, { maxTokens: 300 })).trim();
+  r = cleanThink ? cleanThink(r) : r;
+  r = takeAway(r).text; const st = takeStatus(r); r = st.text;
+  if (!settings.allowActions) r = stripActions(r) || r;
+  r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+  r = r.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3).join('\n');
+  if (!r) return false;
+  r = fixNameJosa(r, namesFor(c));
+  if (st.mood && settings.moodSystem !== false) c.mood = st.mood;
+  const lastTs = list.length ? list[list.length - 1].ts || 0 : 0;
+  const ts = Math.min(Date.now(), Math.max(at, lastTs + 1000));
+  list.push({ role: 'assistant', text: r, ts, proactive: true, ...(kind === 'ping' ? { ping: true } : {}) });
+  const viewing = isViewing(c.id);
+  if (!viewing) c.unread = (c.unread || 0) + splitLines(r).length;
+  c.lastText = r.slice(0, 60); c.updatedAt = ts; c.hasRoom = true;
+  await DB.set('chat:' + c.id, list); await saveChars(); renderList();
+  if (live && currentId === c.id) renderMsgs();
+  if (!viewing) {
+    const first = splitLines(r)[0] || r;
+    if (document.visibilityState === 'visible') toast(`💬 ${c.name}: ${first.slice(0, 40)}`, 3500);
+    else if ('Notification' in window && Notification.permission === 'granted') {
+      const opt = { body: first.slice(0, 80), icon: c.avatar || 'icon-192.png', tag: 'fu-' + c.id };
+      try { const reg = await navigator.serviceWorker?.getRegistration(); reg ? reg.showNotification(c.name, opt) : new Notification(c.name, opt); } catch (e) { try { new Notification(c.name, opt); } catch (_) {} }
+    }
+  }
+  return true;
+}
+
+// 선톡 예약: 마지막 대화 후 (간격 ~ 간격×2) 시간 사이 랜덤, 선톡 시간대 안으로 맞춤
+function fitPingWindow(ts) {
+  const from = settings.pingFrom ?? 9, to = settings.pingTo ?? 23, d = new Date(ts), h = d.getHours() + d.getMinutes() / 60;
+  const inWin = from <= to ? (h >= from && h < to) : (h >= from || h < to);
+  if (inWin) return ts;
+  const n = new Date(ts); n.setHours(from, Math.floor(Math.random() * 90), 0, 0);
+  if (n.getTime() <= ts) n.setDate(n.getDate() + 1);
+  return n.getTime();
+}
+function schedulePing(c, from = Date.now()) {
+  if (!c.selfTalk) { c.nextPing = null; return; }
+  const gap = Math.max(1, +settings.pingGap || 3) * 3600000;
+  c.nextPing = fitPingWindow(from + gap * (1 + Math.random()));
+}
+
 async function checkFollowUps() {
-  if (followBusy || settings.followUp === false) return;
+  if (followBusy) return;
   const p = settings.provider; if ((!settings.keys[p] && p !== 'ollama') || !settings.models[p]) return;
   const now = Date.now();
-  const c = characters.find(x => x.followUp && x.followUp.at <= now); if (!c) return;
-  if (busy && currentId === c.id) return;
-  const fu = c.followUp; c.followUp = null; await saveChars();
-  if (now - fu.at > 12 * 3600000) return; // 너무 오래 지난 건 버림
+  // 1) 볼일 끝난 뒤 연락
+  const fc = settings.followUp !== false && characters.find(x => x.followUp && x.followUp.at <= now && !(busy && currentId === x.id));
+  if (fc) {
+    const fu = fc.followUp; fc.followUp = null; await saveChars();
+    if (now - fu.at <= 12 * 3600000) {
+      followBusy = true;
+      try {
+        await deliverProactive(fc, `\n\n[지금 상황 — 네가 먼저 보내는 메시지]
+너는 아까 '${fu.task}' 때문에 자리를 비운다고 했고, 이제 막 끝났다. 상대는 그사이 답이 없었다. 네가 먼저 메신저로 연락한다.
+'다녀왔어', '끝났다' 같은 말로 시작해 그 일이 어땠는지 한마디 하고, 캐릭터 성격과 지금 기분·호감도에 맞게 자연스럽게 말을 건다. 1~2줄. 메시지 내용만 쓴다.`, fu.at, 'follow');
+        schedulePing(fc);
+      } catch (e) { console.warn('followUp', e); } finally { followBusy = false; }
+    }
+    setTimeout(checkFollowUps, 1500); return;
+  }
+  // 2) 선톡 (켜 둔 캐릭터만)
+  const pc = characters.find(x => x.selfTalk && x.nextPing && x.nextPing <= now && !(busy && currentId === x.id));
+  if (!pc) return;
+  const at = pc.nextPing;
+  const list = (currentId === pc.id && !curGroupId) ? messages : ((await DB.get('chat:' + pc.id)) || []);
+  const last = [...list].reverse().find(m => m.role !== 'note');
+  if (pc.pingDay !== dayKey(now)) { pc.pingDay = dayKey(now); pc.pingCount = 0; }
+  const max = Math.max(0, +settings.pingMax || 2);
+  // 너무 오래 지났거나, 오늘 횟수를 다 썼거나, 지난 선톡에 아직 답이 없으면 보내지 않고 다시 예약
+  if (now - at > 18 * 3600000 || pc.pingCount >= max || (last && last.role === 'assistant' && last.ping)) {
+    schedulePing(pc, pc.pingCount >= max ? new Date(new Date().setHours(24, 0, 0, 0)).getTime() : now); await saveChars(); return;
+  }
+  pc.nextPing = null; await saveChars();
   followBusy = true;
   try {
-    const live = currentId === c.id;
-    const list = live ? messages : ((await DB.get('chat:' + c.id)) || []);
-    const recent = [...chatOnly(list).slice(-settings.ctx), { role: 'user', text: '(시간이 흘렀다. 상대는 그동안 메시지를 보내지 않았다. 이제 네가 먼저 연락할 차례다.)' }];
-    const extra = `\n\n[지금 상황 — 네가 먼저 보내는 메시지]
-너는 아까 '${fu.task}' 때문에 자리를 비운다고 했고, 이제 막 끝났다. 상대는 그사이 답이 없었다. 네가 먼저 메신저로 연락한다.
-'다녀왔어', '끝났다' 같은 말로 시작해 그 일이 어땠는지 한마디 하고, 캐릭터 성격과 지금 기분·호감도에 맞게 자연스럽게 말을 건다. 1~2줄. 메시지 내용만 쓴다.`;
-    let r = (await callAI(buildSystem(c) + extra, recent, { maxTokens: 300 })).trim();
-    r = cleanThink ? cleanThink(r) : r;
-    r = takeAway(r).text; const st = takeStatus(r); r = st.text;
-    if (!settings.allowActions) r = stripActions(r) || r;
-    r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
-    r = r.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3).join('\n');
-    if (!r) return;
-    r = fixNameJosa(r, namesFor(c));
-    if (st.mood && settings.moodSystem !== false) c.mood = st.mood;
-    const lastTs = list.length ? list[list.length - 1].ts || 0 : 0;
-    const ts = Math.min(Date.now(), Math.max(fu.at, lastTs + 1000));
-    list.push({ role: 'assistant', text: r, ts, proactive: true });
-    const viewing = isViewing(c.id);
-    if (!viewing) c.unread = (c.unread || 0) + splitLines(r).length;
-    c.lastText = r.slice(0, 60); c.updatedAt = ts; c.hasRoom = true;
-    await DB.set('chat:' + c.id, list); await saveChars(); renderList();
-    if (live && currentId === c.id) renderMsgs();
-    if (!viewing) {
-      const first = splitLines(r)[0] || r;
-      if (document.visibilityState === 'visible') toast(`💬 ${c.name}: ${first.slice(0, 40)}`, 3500);
-      else if ('Notification' in window && Notification.permission === 'granted') {
-        const opt = { body: first.slice(0, 80), icon: c.avatar || 'icon-192.png', tag: 'fu-' + c.id };
-        try { const reg = await navigator.serviceWorker?.getRegistration(); reg ? reg.showNotification(c.name, opt) : new Notification(c.name, opt); } catch (e) { try { new Notification(c.name, opt); } catch (_) {} }
-      }
-    }
-  } catch (e) { console.warn('followUp', e); } finally { followBusy = false; }
+    const d = new Date(at), wd = '일월화수목금토'[d.getDay()];
+    const hrs = last?.ts ? Math.round((at - last.ts) / 3600000) : null;
+    const prevPings = list.filter(m => m.ping).slice(-3).map(m => '- ' + m.text.replace(/\n/g, ' / ')).join('\n');
+    const ok = await deliverProactive(pc, `\n\n[지금 상황 — 네가 먼저 보내는 선톡]
+지금은 ${wd}요일 ${d.getHours()}시 ${d.getMinutes()}분이다.${hrs ? ` 마지막 대화 후 약 ${hrs}시간이 지났다.` : ''} 상대는 그동안 연락이 없었다. 네가 먼저 메신저로 말을 건다.
+- 이번 선톡 화제: '${pickTopic()}'. 이 화제로 말을 걸되, 지금 시간대와 캐릭터에 안 어울리면 지난 대화에서 이어지는 얘기나 기억하는 상대의 일정·관심사 안부로 대신한다.
+- 회사·회의·업무 얘기로 선톡하지 않는다.${workHeavy(list) ? ' 특히 최근 일 얘기를 너무 많이 했다.' : ''}
+- 캐릭터 성격·밀당 정도·지금 기분·호감도에 맞게. 호감이 낮으면 짧고 무심하게, 용건 위주로. 높으면 더 다정하거나 장난스럽게.
+- 매번 "뭐해?" 같은 같은 패턴은 피한다. 1~2줄. 메시지 내용만 쓴다.${prevPings ? `\n- 최근에 네가 보낸 선톡(이것과 비슷하게 쓰지 말 것):\n${prevPings}` : ''}`, at, 'ping');
+    if (ok) pc.pingCount = (pc.pingCount || 0) + 1;
+    schedulePing(pc); await saveChars();
+  } catch (e) { console.warn('ping', e); schedulePing(pc); await saveChars(); } finally { followBusy = false; }
   setTimeout(checkFollowUps, 1500); // 여러 명 밀려 있으면 이어서
 }
 setInterval(checkFollowUps, 15000);
