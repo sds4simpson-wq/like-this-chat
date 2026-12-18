@@ -433,6 +433,9 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
   <div id="memFacts">
     <div id="memList" style="margin-top:10px"></div>
     <div style="display:flex;gap:6px;margin-top:8px"><input id="memNew" placeholder="직접 추가: 예) 나는 매운 걸 못 먹어"><button class="btn" id="memAdd" style="flex:none">추가</button></div>
+    <label style="margin-top:12px">지금 상황 (캐릭터가 답장마다 자동으로 갱신)</label>
+    <div style="display:flex;gap:6px"><input id="memScene" placeholder="예: 동섭 집 거실, 같이 저녁 먹는 중" style="flex:1"><button class="btn" id="memSceneClear" style="flex:none">지우기</button></div>
+    <div class="hint" style="margin-top:4px">캐릭터가 상황을 헷갈리면 여기서 직접 고쳐주세요. 고치면 다음 답장부터 반영돼요.</div>
     <button class="btn" id="memExtract" style="width:100%;margin-top:10px">지금 대화에서 기억 정리하기</button>
     <button class="btn" id="memCompact" style="width:100%;margin-top:8px">기억 합치고 줄이기</button>
     <button class="btn" id="moodReset" style="width:100%;margin-top:8px">기분·호감도 처음으로 (밀당 단계 시작값)</button>
@@ -786,12 +789,12 @@ function stripActions(t) {
 }
 // 스트리밍 중 화면용: 닫히지 않은 생각 부분은 숨김
 function affLabel(a) { return a < 15 ? '매우 싫음' : a < 30 ? '싫음' : a < 45 ? '시큰둥' : a < 60 ? '보통' : a < 75 ? '호감' : a < 90 ? '많이 좋아함' : '푹 빠짐'; }
-const STATUS_RE = /\[\[\s*기분\s*[:：]\s*([^|\]]+?)\s*\|\s*호감\s*[:：]\s*([+-]?\d+)\s*\]\]/;
+const STATUS_RE = /\[\[\s*기분\s*[:：]\s*([^|\]]+?)\s*\|\s*호감\s*[:：]\s*([+-]?\d+)\s*(?:\|\s*상황\s*[:：]\s*([^\]]*?))?\s*\]\]/;
 // 답장에서 감정 상태줄을 떼어냄
 function takeStatus(t) {
   const m = t.match(STATUS_RE);
   const text = t.replace(STATUS_RE, '').replace(/\[\[[^\]]*$/, '').trim();
-  return m ? { text, mood: m[1].trim().slice(0, 8), delta: Math.max(-20, Math.min(10, parseInt(m[2], 10) || 0)) } : { text, mood: null, delta: 0 };
+  return m ? { text, mood: m[1].trim().slice(0, 8), delta: Math.max(-20, Math.min(10, parseInt(m[2], 10) || 0)), scene: (m[3] || '').trim().slice(0, 60) } : { text, mood: null, delta: 0, scene: '' };
 }
 const AWAY_RE = /\[\[\s*복귀\s*[:：]\s*(\d+)\s*분?\s*(?:\|\s*할일\s*[:：]\s*([^\]]*?))?\s*\]\]/;
 function takeAway(t) {
@@ -947,11 +950,17 @@ function buildSystem(c, opt = {}) {
   if (dt.likes) dl.push(`- 좋아하는 것 / 싫어하는 것: ${dt.likes}`);
   if (dt.habit) dl.push(`- 입버릇: ${dt.habit} (가끔 자연스럽게 섞는다. 매 답장마다 쓰지 않는다)`);
   if (dt.look) dl.push(`- 외모·옷 스타일: ${dt.look} (외모나 옷을 물으면 이 설정대로 일관되게 답한다)`);
-  if (dt.routine) dl.push(`- 평일·주말 일과: ${dt.routine} (현재 시각·요일에 맞는 일과 속에 있다고 생각하고 말한다)`);
+  if (dt.routine) dl.push(`- 평일·주말 일과: ${dt.routine} (지금 뭘 하는지 대화에서 정해진 게 없을 때만 현재 시각·요일에 맞는 일과를 참고한다)`);
   if (dt.secret) dl.push(`- 비밀·약점: ${dt.secret} (쉽게 털어놓지 않는다. 호감도가 높고 분위기가 무르익을 때만 조금씩 드러낸다)`);
   if (dl.length) parts.push(`[캐릭터 디테일 — 대화 소재로 활용]\n${dl.join('\n')}`);
   const concept = activeConcept(c);
-  if (concept) parts.push(`[현재 상황극 콘셉트: ${concept.name}]\n${concept.setup || ''}\n이 콘셉트의 관계와 상황에 맞춰 대화한다. 기본 성격과 말투는 유지한다.`);
+  if (concept) parts.push(`[현재 상황극 콘셉트: ${concept.name}]\n${concept.setup || ''}\n이 콘셉트의 관계로 대화한다. 여기 적힌 상황은 대화를 시작할 때의 출발점일 뿐이다. 대화로 이미 바뀐 상황(이동, 도착, 식사 등)이 항상 우선한다. 기본 성격과 말투는 유지한다.`);
+  if (c.scene?.text && !opt.group) {
+    const hrs = (Date.now() - (c.scene.ts || 0)) / 3600000;
+    parts.push(hrs < 6
+      ? `[지금 상황 — 최우선. 대화에서 이미 일어난 일]\n${c.scene.text}\n- 콘셉트·일과 설정보다 이게 우선이다. 이미 한 일(도착, 식사, 이동, 약속 등)을 안 한 것처럼 말하지 않는다. 대화로 상황이 바뀌면 바뀐 대로 말한다.`
+      : `[마지막으로 알던 상황 — 약 ${Math.round(hrs)}시간 전]\n${c.scene.text}\n- 시간이 꽤 지났으니 지금은 달라졌을 수 있다. 현재 시각에 맞게 자연스럽게 이어간다.`);
+  }
   if (c.banned) parts.push(`[금지 주제]\n${c.banned}\n이 주제는 먼저 꺼내지 않는다. 사용자가 꺼내면 캐릭터답게 자연스럽게 화제를 돌린다.`);
   if (c.examples) parts.push(`[대화 예시 — 말투 참고용]\n${c.examples}`);
   if (me.name || me.about || me.statusMsg) parts.push(`[대화 상대(사용자)]\n${me.name ? '이름/호칭: ' + me.name + '\n' : ''}${me.about ? me.about + '\n' : ''}${me.statusMsg ? `현재 메신저 상태메시지: "${me.statusMsg}" (상대의 근황을 짐작하는 참고용. 매번 언급하지 않는다)` : ''}`.trim());
@@ -983,8 +992,10 @@ ${bodyOn ? `- [몸 상태·직접 만남] 지금 둘이 실제로 함께 있으�
 - 감정이 있는 실제 사람처럼 지금 기분과 호감도대로 말하고, 방금 전 기분을 쉽게 잊지 않는다.
 - 무례·욕설·무시·선 넘기에는 참지 말고 화내거나 정색하거나 받아친다(말투에 맞으면 거친 말도). 화나면 진심으로 사과받기 전까지 쉽게 안 풀린다.
 - 호감도 30 미만이면 차갑고 짧게("ㅇㅇ", "왜", "됐어"), 70 이상이면 다정하게.
-- 답장 맨 마지막 줄에 반드시 [[기분:한 단어|호감:변화량]] 을 붙인다(상대에게 안 보임). 기분 자리엔 몸 상태가 더 중요하면 그걸 쓴다(취함, 아픔, 졸림). 변화량: 무례·욕설 -10~-20, 평범 0~+2, 진심 어린 배려·사과 +3~+10. 예) [[기분:짜증|호감:-12]]`);
+- 답장 맨 마지막 줄에 반드시 [[기분:한 단어|호감:변화량|상황:지금 상황]] 을 붙인다(상대에게 안 보임). 기분 자리엔 몸 상태가 더 중요하면 그걸 쓴다(취함, 아픔, 졸림). 변화량: 무례·욕설 -10~-20, 평범 0~+2, 진심 어린 배려·사과 +3~+10.
+  상황: 이번 답장 직후 너(와 상대)가 어디서 무엇을 하고 있는지 25자 안팎. 대화로 바뀐 게 없으면 이전 상황을 그대로 쓴다. 예) [[기분:설렘|호감:+2|상황:동섭 집 거실, 같이 저녁 먹는 중]] / [[기분:평온|호감:0|상황:집 침대에서 메신저로 대화 중]]`);
   }
+  if (settings.moodSystem === false) parts.push(`[상황 표시]\n- 답장 맨 마지막 줄에 [[기분:평온|호감:0|상황:지금 상황]] 을 붙인다(상대에게 안 보임). 상황은 이번 답장 직후 너(와 상대)가 어디서 무엇을 하는지 25자 안팎. 바뀐 게 없으면 이전 그대로.`);
   if (settings.followUp !== false) parts.push(`[자리 비움 → 나중에 먼저 연락]
 - 네가 '샤워하고 올게', '밥 먹고 연락할게'처럼 잠깐 자리를 비운다고 말했을 때만 맨 마지막 줄에 [[복귀:분|할일:짧은 설명]] 을 붙인다(분은 1~${settings.followMax || 30}, 상대에게 안 보임). 예) [[복귀:20|할일:샤워]]
 - 자리 비울 핑계를 굳이 만들지 않는다.`);
@@ -1143,6 +1154,7 @@ async function send(regen = false, payMsg = null) {
     const isCmd = !!newestU && !newestU.pay && isCmdText(newestU.text);
     const nudge = isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
       : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
+        + (c.scene?.text && Date.now() - (c.scene.ts || 0) < 6 * 3600000 ? ` (지금 상황: ${c.scene.text} — 이미 일어난 일과 모순되게 말하지 말 것)` : '')
         + (workHeavy(chatMsgs) && !WORK_RE.test(lastU?.text || '') ? ` (참고: 최근 네가 회사·일 얘기를 너무 많이 했다. 이번엔 일 얘기는 꺼내지 말고, 상대 말에 답한 뒤 필요하면 '${pickTopic()}' 같은 다른 화제로 넘어갈 것.)` : '');
     if (nudge && recent.length && recent[recent.length - 1].role === 'user') {
       const last = recent[recent.length - 1];
@@ -1186,6 +1198,7 @@ async function send(regen = false, payMsg = null) {
     c.lastText = reply.replace(/\*[^*]*\*/g, '').trim().slice(0, 60); c.updatedAt = Date.now(); c.seenMyStatus = me.statusMsg || '';
     schedulePing(c);
     c.followUp = settings.followUp !== false && lastAway.min > 0 ? { at: Date.now() + Math.min(lastAway.min, settings.followMax || 30) * 60000, task: lastAway.task || '하던 일', min: lastAway.min } : null;
+    if (lastStatus.scene) c.scene = { text: lastStatus.scene, ts: Date.now() };
     if (settings.moodSystem !== false && (lastStatus.mood || lastStatus.delta)) {
       if (lastStatus.mood) c.mood = lastStatus.mood;
       // 밀당 정도가 높을수록 호감은 천천히 오르고 빨리 떨어짐
@@ -1691,7 +1704,7 @@ $('#conceptPick').onclick = async e => {
   const c = cur(), id = b.dataset.kid;
   closeM(b);
   if ((c.activeConcept || '') === id) return;
-  c.activeConcept = id || null;
+  c.activeConcept = id || null; c.scene = null;
   const k = activeConcept(c);
   messages.push({ role: 'note', text: `콘셉트 변경: ${k ? k.name : '기본'}`, ts: Date.now() });
   const greet = k ? k.greeting : c.greeting;
@@ -1704,7 +1717,7 @@ function renderMem() {
   const c = cur();
   $('#memList').innerHTML = `<div class="hint" style="margin:0 0 6px">기억 ${(c.memories || []).length}개 · ${MEM_MAX}개가 넘으면 비슷한 것끼리 자동으로 합쳐요</div>` + (c.memories || []).map(m => `<div class="mem-item"><span>${esc(m.text)}</span><button data-mid="${m.id}">삭제</button></div>`).join('')
     + ((c.memories || []).length ? '' : `<div class="hint">아직 기억한 내용이 없어요.</div>`);
-  $('#memSummaryText').value = c.summary || '';
+  $('#memSummaryText').value = c.summary || ''; $('#memScene').value = c.scene?.text || '';
 }
 $('#btnMemory').onclick = () => { renderMem(); openM('#mMem'); };
 $('#memList').onclick = async e => { const id = e.target.dataset.mid; if (!id) return; const c = cur(); c.memories = c.memories.filter(m => m.id !== id); await saveChars(); renderMem(); };
@@ -1714,6 +1727,8 @@ $('#memExtract').onclick = async () => { const b = $('#memExtract'); b.disabled 
 document.querySelectorAll('[data-mt]').forEach(t => t.onclick = () => {
   document.querySelectorAll('[data-mt]').forEach(x => x.classList.toggle('on', x === t));
   $('#memFacts').style.display = t.dataset.mt === 'facts' ? '' : 'none'; $('#memSummary').style.display = t.dataset.mt === 'summary' ? '' : 'none'; });
+$('#memScene').onchange = async () => { const c = cur(); if (!c) return; const v = $('#memScene').value.trim(); c.scene = v ? { text: v.slice(0, 60), ts: Date.now() } : null; await saveChars(); toast(v ? '지금 상황을 고쳤어요' : '지금 상황을 지웠어요'); };
+$('#memSceneClear').onclick = async () => { $('#memScene').value = ''; $('#memScene').onchange(); };
 $('#memCompact').onclick = async () => { const c = cur(); if (!c) return; toast('기억을 합치는 중…'); await consolidateMemories(c, true); renderMem(); };
 $('#moodReset').onclick = async () => { const c = cur(); c.mood = '평온'; c.affection = baseAffection(c); await saveChars(); renderMoodChip(); toast(`기분과 호감도를 처음으로 돌렸어요 (평온 · ${c.affection})`); };
 $('#memRestart').onclick = () => restartChat(currentId);
@@ -1737,7 +1752,7 @@ async function restartChat(id) {
   const c = characters.find(x => x.id === id); if (!c) return;
   const ok = await appConfirm('채팅을 재시작 하시겠습니까?', `'${c.name}'와의 대화 내역, 기억한 사실, 지난 대화 요약, 기분·호감도가 모두 지워져요.\n캐릭터 설정은 그대로 남아요.\n되돌릴 수 없어요.`, '재시작');
   if (!ok) return;
-  Object.assign(c, { memories: [], summary: '', summarizedUpTo: 0, lastText: '', unread: 0, mood: '평온', affection: baseAffection(c), statusDay: null });
+  Object.assign(c, { memories: [], summary: '', summarizedUpTo: 0, lastText: '', unread: 0, mood: '평온', affection: baseAffection(c), statusDay: null, scene: null });
   await DB.set('chat:' + id, []); await saveChars();
   document.querySelectorAll('.modal-bg.show').forEach(m => m.classList.remove('show'));
   if (currentId === id) messages = [];
@@ -2176,6 +2191,7 @@ async function deliverProactive(c, extra, at, kind) {
   if (!r) return false;
   r = fixNameJosa(r, namesFor(c));
   if (st.mood && settings.moodSystem !== false) c.mood = st.mood;
+  if (st.scene) c.scene = { text: st.scene, ts: Date.now() };
   const lastTs = list.length ? list[list.length - 1].ts || 0 : 0;
   const ts = Math.min(Date.now(), Math.max(at, lastTs + 1000));
   list.push({ role: 'assistant', text: r, ts, proactive: true, ...(kind === 'ping' ? { ping: true } : {}) });
