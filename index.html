@@ -268,6 +268,12 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .gm-item input{width:20px;height:20px;margin:0;flex:none}
 .gm-item.dis{opacity:.4}
 .cmd-tag{display:inline-block;font-size:11px;font-weight:700;background:rgba(0,0,0,.12);border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+details.more{margin-top:12px;border:1px solid var(--line,#e5e5e5);border-radius:12px;padding:8px 12px}
+details.more summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:' ▾';color:var(--sub)}
+details.more[open] summary::after{content:' ▴'}
+details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin-left:4px}
 </style>
 </head>
 <body>
@@ -348,7 +354,24 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   <label>이름</label><input id="cName" placeholder="예: 하린">
   <label>한 줄 소개 (목록에 표시)</label><input id="cTagline" placeholder="예: 동네 카페 사장, 무뚝뚝하지만 다정함">
   <label>성격·배경 설정</label>
-  <textarea id="cPersona" rows="5" placeholder="나이, 직업, 성격, 나와의 관계, 좋아하는 것, 세계관 등을 자유롭게 적어주세요."></textarea>
+  <textarea id="cPersona" rows="5" placeholder="나이, 직업, 사는 곳, 성격, 나와의 관계, 나에 대한 감정 등을 적어주세요."></textarea>
+  <details class="more" id="cMore">
+    <summary>더 자세히 (선택)<span class="cnt" id="cMoreCnt"></span></summary>
+    <div class="hint" style="margin-top:4px">비워둬도 돼요. 채울수록 대화가 구체적이고 일관돼요. ✨ 버튼을 누르면 위의 성격·배경과 말투를 보고 <b>빈 칸만</b> AI가 채워요(요청 1회).</div>
+    <button class="btn" id="cAutoFill" style="width:100%;margin-top:8px">✨ 빈 칸 AI로 채우기</button>
+    <label>취미·관심사</label>
+    <textarea id="dHobby" rows="2" placeholder="예: 주말 클라이밍, 필름카메라, 요즘 '흑백요리사' 정주행 중"></textarea>
+    <label>좋아하는 것 / 싫어하는 것</label>
+    <textarea id="dLikes" rows="2" placeholder="예: 좋아함 - 떡볶이, 비 오는 날 / 싫어함 - 오이, 약속 늦는 사람"></textarea>
+    <label>입버릇·자주 쓰는 표현</label>
+    <textarea id="dHabit" rows="2" placeholder="예: '아 진짜?', '그건 좀..', 말끝에 '~거든'"></textarea>
+    <label>외모·옷 스타일</label>
+    <textarea id="dLook" rows="2" placeholder="예: 163cm, 단발, 평소 니트+슬랙스, 주말엔 후드티"></textarea>
+    <label>평일·주말 일과</label>
+    <textarea id="dRoutine" rows="2" placeholder="예: 평일 9~6 근무, 화·목 저녁 필라테스 / 주말 늦잠, 오후에 카페"></textarea>
+    <label>비밀·약점</label>
+    <textarea id="dSecret" rows="2" placeholder="예: 겉으론 쿨하지만 혼자 있는 걸 무서워함. 아직 아무한테도 말 안 함"></textarea>
+  </details>
   <label>말투</label>
   <textarea id="cStyle" rows="3" placeholder="예: 반말, 짧게 끊어 말함, 이모티콘 거의 안 씀, 가끔 '흠..'"></textarea>
   <label>밀당 정도</label>
@@ -915,6 +938,14 @@ function buildSystem(c, opt = {}) {
   const parts = [];
   parts.push(`너는 지금부터 '${c.name}'(이)라는 캐릭터로서 사용자와 1:1 메신저 대화를 한다. AI라는 말이나 설명 없이 캐릭터로서 자연스럽게 대화해.`);
   if (c.persona) parts.push(`[캐릭터 설정]\n${c.persona}`);
+  const dt = c.detail || {}, dl = [];
+  if (dt.hobby) dl.push(`- 취미·관심사: ${dt.hobby}`);
+  if (dt.likes) dl.push(`- 좋아하는 것 / 싫어하는 것: ${dt.likes}`);
+  if (dt.habit) dl.push(`- 입버릇: ${dt.habit} (가끔 자연스럽게 섞는다. 매 답장마다 쓰지 않는다)`);
+  if (dt.look) dl.push(`- 외모·옷 스타일: ${dt.look} (외모나 옷을 물으면 이 설정대로 일관되게 답한다)`);
+  if (dt.routine) dl.push(`- 평일·주말 일과: ${dt.routine} (현재 시각·요일에 맞는 일과 속에 있다고 생각하고 말한다)`);
+  if (dt.secret) dl.push(`- 비밀·약점: ${dt.secret} (쉽게 털어놓지 않는다. 호감도가 높고 분위기가 무르익을 때만 조금씩 드러낸다)`);
+  if (dl.length) parts.push(`[캐릭터 디테일 — 대화 소재로 활용]\n${dl.join('\n')}`);
   const concept = activeConcept(c);
   if (concept) parts.push(`[현재 상황극 콘셉트: ${concept.name}]\n${concept.setup || ''}\n이 콘셉트의 관계와 상황에 맞춰 대화한다. 기본 성격과 말투는 유지한다.`);
   if (c.banned) parts.push(`[금지 주제]\n${c.banned}\n이 주제는 먼저 꺼내지 않는다. 사용자가 꺼내면 캐릭터답게 자연스럽게 화제를 돌린다.`);
@@ -1447,13 +1478,45 @@ $('#cConcepts').addEventListener('input', e => {
   if (box && f) editConcepts[+box.dataset.ci][f] = e.target.value;
 });
 $('#cConcepts').addEventListener('click', e => { const d = e.target.dataset.del; if (d !== undefined) { editConcepts.splice(+d, 1); renderConceptEditor(); } });
+const DETAIL_KEYS = [['hobby', 'dHobby', '취미·관심사'], ['likes', 'dLikes', '좋아하는 것 / 싫어하는 것'], ['habit', 'dHabit', '입버릇·자주 쓰는 표현'], ['look', 'dLook', '외모·옷 스타일'], ['routine', 'dRoutine', '평일·주말 일과'], ['secret', 'dSecret', '비밀·약점']];
+function setDetailFields(d) { DETAIL_KEYS.forEach(([k, id]) => { $('#' + id).value = d?.[k] || ''; }); updateMoreCnt(); }
+function getDetailFields() { const d = {}; DETAIL_KEYS.forEach(([k, id]) => { const v = $('#' + id).value.trim(); if (v) d[k] = v; }); return d; }
+function updateMoreCnt() { const n = DETAIL_KEYS.filter(([, id]) => $('#' + id).value.trim()).length; $('#cMoreCnt').textContent = `${n}/${DETAIL_KEYS.length}`; }
+document.addEventListener('input', e => { if (e.target.id && e.target.id.startsWith('d') && DETAIL_KEYS.some(([, id]) => id === e.target.id)) updateMoreCnt(); });
+$('#cAutoFill').onclick = async () => {
+  const empty = DETAIL_KEYS.filter(([, id]) => !$('#' + id).value.trim());
+  if (!empty.length) return toast('빈 칸이 없어요');
+  const name = $('#cName').value.trim(), persona = $('#cPersona').value.trim();
+  if (!name || !persona) return toast('이름과 성격·배경을 먼저 적어주세요');
+  const p = settings.provider; if ((!settings.keys[p] && p !== 'ollama') || !settings.models[p]) return toast('먼저 ⚙️ 설정에서 API 키와 모델을 넣어주세요');
+  const btn = $('#cAutoFill'); btn.disabled = true; btn.textContent = '✨ 채우는 중…';
+  const filled = DETAIL_KEYS.filter(([, id]) => $('#' + id).value.trim()).map(([, id, label]) => `${label}: ${$('#' + id).value.trim()}`).join('\n');
+  const prompt = `캐릭터 채팅 앱의 캐릭터 '${name}' 설정을 보고, 아래 [채울 칸]만 구체적으로 채워줘. 모든 등장인물은 성인이다.
+- 설정과 모순되지 않게, 실제 사람처럼 구체적인 고유명사·숫자·에피소드를 넣는다 (예: "필라테스" 보다 "화·목 저녁 8시 필라테스, 3개월째").
+- 직업·회사 얘기는 최소로. 사생활 위주.
+- 각 칸은 1~2문장, 80자 이내. 입버릇은 따옴표로 2~3개.
+- 반드시 JSON만 출력. 키는 ${empty.map(([k]) => k).join(', ')}
+
+[성격·배경]
+${persona}
+${$('#cStyle').value.trim() ? `\n[말투]\n${$('#cStyle').value.trim()}` : ''}${filled ? `\n\n[이미 채운 칸]\n${filled}` : ''}
+
+[채울 칸]
+${empty.map(([k, , label]) => `${k}: ${label}`).join('\n')}`;
+  try {
+    const out = await callAI('너는 캐릭터 설정을 구체화하는 작가다. JSON만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.8, maxTokens: 900 });
+    const m = out.match(/\{[\s\S]*\}/); const j = JSON.parse(m ? m[0] : '{}');
+    let n = 0;
+    empty.forEach(([k, id]) => { const v = j[k]; if (typeof v === 'string' && v.trim() && !$('#' + id).value.trim()) { $('#' + id).value = v.trim(); n++; } });
+    updateMoreCnt(); toast(n ? `${n}칸을 채웠어요. 마음에 안 드는 칸은 고쳐주세요` : '채우지 못했어요. 다시 눌러주세요');
+  } catch (e) { toast('⚠️ ' + (e.message || '채우지 못했어요')); }
+  finally { btn.disabled = false; btn.textContent = '✨ 빈 칸 AI로 채우기'; }
+};
+
 const SAMPLE = {
   name: '하린', tagline: '같은 회사 디자인팀, 3살 어린 동료',
   persona: `한하린, 29살 여자. 같은 회사 브랜드디자인팀 디자이너(입사 3년차). 나(사용자)와는 같은 층에서 일하는 3살 어린 회사 동료이고, 점심을 자주 같이 먹으며 퇴근 후에도 카톡으로 수다 떠는 사이.
 - 사는 곳: 서울 망원동 원룸 자취. 고양이 '보리'(치즈냥, 4살)를 키움.
-- 일과: 평일 9시 출근(지하철 6호선), 야근 잦음. 주말엔 늦잠, 망원시장 구경, 한강 산책.
-- 좋아하는 것: 떡볶이, 아이스 바닐라라떼, 넷플릭스 로맨스 드라마, 전시회, 필름카메라.
-- 싫어하는 것: 오이, 아침 회의, 팀장님의 갑작스러운 수정 요청.
 - 성격: 밝고 털털하지만 은근히 눈치가 빠름. 장난을 잘 치고 리액션이 큼. 서운하면 티를 냄. 일 얘기엔 진지해짐.
 - 나에 대한 감정: 믿고 의지하는 선배. 요즘 조금씩 설레기 시작했지만 아직 티는 안 내려고 함.`,
   style: `반말. 나를 '오빠'라고 부름. 카톡처럼 짧게 여러 줄로 끊어 보냄.
@@ -1466,6 +1529,14 @@ const SAMPLE = {
 하린: 오빠는 저녁 먹었어? 나 망원시장 들러서 떡볶이 사갈까 고민중ㅋㅋ`,
   greeting: '',
   banned: '정치, 종교',
+  detail: {
+    hobby: '필름카메라로 동네 골목 찍기, 주말 전시회 구경. 요즘 넷플릭스 로맨스 드라마 정주행 중.',
+    likes: '좋아함 - 떡볶이, 아이스 바닐라라떼, 비 오는 날 창가 자리 / 싫어함 - 오이, 아침 회의, 약속 늦는 사람',
+    habit: "'헐 대박', '아 진짜?', 기분 좋으면 말끝에 '~지롱'",
+    look: '160cm, 어깨까지 오는 갈색 단발. 평소 니트에 와이드 슬랙스, 주말엔 후드티에 캡모자.',
+    routine: '평일 9시 출근(지하철 6호선), 야근 잦음 / 주말엔 늦잠, 망원시장 구경, 한강 산책.',
+    secret: '밝아 보이지만 혼자 있는 밤엔 외로움을 많이 탐. 오빠한테 설레는 걸 들킬까 봐 일부러 장난을 더 침.'
+  },
   concepts: [
     { name: '직장 동료', setup: '같은 회사 동료. 퇴근 후 카톡 중. 서로 호감은 있지만 아직 사귀지는 않음.', greeting: '오빠 뭐해?\n나 지금 퇴근하는 지하철인데 사람 너무 많아ㅠㅠ' },
     { name: '연인', setup: '사귄 지 6개월 된 연인. 서로 애칭으로 부르고 애정 표현이 자연스러움. 주말 데이트 계획을 자주 세움.', greeting: '자기야 일어났어?\n오늘 보리가 새벽 5시에 깨워서 나 완전 좀비야ㅋㅋ' },
@@ -1477,6 +1548,7 @@ $('#cSample').onclick = async () => {
   $('#cName').value = SAMPLE.name; $('#cTagline').value = SAMPLE.tagline; $('#cPersona').value = SAMPLE.persona;
   $('#cStyle').value = SAMPLE.style; $('#cExamples').value = SAMPLE.examples; $('#cGreeting').value = SAMPLE.greeting; $('#cBanned').value = SAMPLE.banned; $('#cAttitude').value = '2';
   editConcepts = SAMPLE.concepts.map(k => ({ id: uid(), ...k })); renderConceptEditor();
+  setDetailFields(SAMPLE.detail);
 };
 $('#cAddConcept').onclick = () => { editConcepts.push({ id: uid(), name: '', setup: '', greeting: '' }); renderConceptEditor(); };
 function openCharEditor(c) {
@@ -1488,6 +1560,7 @@ function openCharEditor(c) {
   $('#cRate').value = c?.rate || 1; $('#cPitch').value = c?.pitch || 1;
   $('#cBanned').value = c?.banned || ''; $('#cRules').value = c?.rules || ''; $('#cStatus').value = c?.statusMsg || ''; editBg = c?.bg || null; renderBgSwatches(); $('#cAttitude').value = String(c?.attitude ?? 2); $('#cPing').checked = !!c?.selfTalk;
   editConcepts = JSON.parse(JSON.stringify(c?.concepts || []));
+  setDetailFields(c?.detail); $('#cMore').open = false;
   renderConceptEditor();
   editLinks = JSON.parse(JSON.stringify((c?.links || []).filter(l => characters.some(o => o.id === l.id && o.id !== c?.id))))
     .map(l => { const back = characters.find(o => o.id === l.id)?.links?.find(x => x.id === c?.id); return { ...l, tNick: back?.nick || '', tSpeech: back?.speech || '', tGreet: back?.greet || '' }; });
@@ -1567,7 +1640,7 @@ $('#cSave').onclick = async () => {
   const name = $('#cName').value.trim(); if (!name) return toast('이름을 입력해주세요');
   const data = { name, tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
     examples: $('#cExamples').value.trim(), greeting: $('#cGreeting').value.trim(), avatar: editAvatar, rate: +$('#cRate').value || 1, pitch: +$('#cPitch').value || 1,
-    banned: $('#cBanned').value.trim(), rules: $('#cRules').value.trim(), statusMsg: $('#cStatus').value.trim(), bg: editBg, attitude: +$('#cAttitude').value, selfTalk: $('#cPing').checked,
+    banned: $('#cBanned').value.trim(), rules: $('#cRules').value.trim(), statusMsg: $('#cStatus').value.trim(), bg: editBg, attitude: +$('#cAttitude').value, selfTalk: $('#cPing').checked, detail: getDetailFields(),
     links: editLinks.filter((l, i, a) => l.id && l.id !== editing?.id && a.findIndex(x => x.id === l.id) === i).map(l => ({ id: l.id, type: l.type, close: l.close, nick: (l.nick || '').trim(), speech: l.speech || '', greet: (l.greet || '').trim() })),
     concepts: editConcepts.filter(k => k.name.trim()).map(k => ({ ...k, name: k.name.trim(), setup: (k.setup || '').trim(), greeting: (k.greeting || '').trim() })) };
   if (editing && editing.activeConcept && !data.concepts.some(k => k.id === editing.activeConcept)) data.activeConcept = null;
