@@ -839,6 +839,38 @@ ${lines.join('\n')}
 - 이 사람과 사용자가 나눈 대화 내용은 모른다. 모르는 일은 지어내서 단정하지 말고 되묻는다.
 - 여기 없는 사람은 모르는 사람이다.`;
 }
+/* ===== 이름 + 조사 (받침 규칙) ===== */
+const hasBatchim = w => { const ch = (w || '').trim().slice(-1).charCodeAt(0); return ch >= 0xAC00 && ch <= 0xD7A3 && (ch - 0xAC00) % 28 !== 0; };
+const givenName = n => (/^[가-힣]{3}$/.test(n) ? n.slice(1) : n); // 성+이름 3글자면 이름만
+function nameForms(n) {
+  const g = givenName(n);
+  return hasBatchim(g)
+    ? `${g} → ${g}아 / ${g}이는 / ${g}이가 / ${g}이를 / ${g}이랑 / ${g}이한테 (받침 있음: '이'를 붙임)`
+    : `${g} → ${g}야 / ${g}는 / ${g}가 / ${g}를 / ${g}랑 / ${g}한테 (받침 없음: 바로 붙임)`;
+}
+function nameRule(names) {
+  const list = [...new Set(names.filter(n => n && /[가-힣]/.test(n)))];
+  if (!list.length) return '';
+  return `[이름 부르는 법 — 한국어 받침 규칙, 반드시 지킬 것]
+${list.map(n => '- ' + nameForms(n)).join('\n')}
+- 친한 사이에서 이름을 부르거나 이름 뒤에 조사를 붙일 때 위 형태를 쓴다. (예: '성희는', '예린이는' / '성희야', '예린아')
+- 존댓말을 쓰는 사이이거나 호칭이 따로 정해져 있으면 그 호칭을 우선한다.`;
+}
+// AI가 받침 규칙을 틀린 경우 자동으로 고침 (예린는 → 예린이는, 성희이는 → 성희는)
+function fixNameJosa(t, names) {
+  const esc2 = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  [...new Set(names.filter(n => n && /[가-힣]{2,}/.test(n)).map(givenName))].forEach(g => {
+    const e = esc2(g), end = '(?=[\\s.,!?~…ㅋㅎㅠㅜ^]|$)';
+    if (hasBatchim(g)) {
+      t = t.replace(new RegExp(`${e}(는|가|를|랑|한테|야)${end}`, 'g'), (m, j) => g + (j === '야' ? '아' : '이' + j));
+    } else {
+      t = t.replace(new RegExp(`${e}이(는|가|를|랑|한테)${end}`, 'g'), (m, j) => g + j).replace(new RegExp(`${e}아${end}`, 'g'), g + '야');
+    }
+  });
+  return t;
+}
+function namesFor(c, extra = []) { return [me.name, c.name, ...(c.links || []).map(l => characters.find(x => x.id === l.id)?.name), ...extra].filter(Boolean); }
+
 function groupMemoryBlock(c, skipGid) {
   const gs = groups.filter(g => g.id !== skipGid && (g.members || []).includes(c.id) && (g.summary || g.recent?.length));
   if (!gs.length) return '';
@@ -861,6 +893,7 @@ function buildSystem(c, opt = {}) {
   if (c.memories?.length) parts.push(`[네가 기억하고 있는 사실]\n${c.memories.map(m => '- ' + m.text).join('\n')}`);
   if (c.summary) parts.push(`[이전 대화 요약]\n${c.summary}`);
   const gm = groupMemoryBlock(c, opt.group); if (gm) parts.push(gm);
+  const nr = nameRule(namesFor(c, opt.names || [])); if (nr) parts.push(nr);
   parts.push(`[대화 규칙]
 ${settings.allowActions ? `- 메신저 대화처럼 짧고 자연스럽게. 보통 1~4문장, 필요할 때만 길게.
 - 행동·표정 묘사가 필요하면 *별표*로 짧게 감싼다.
@@ -1074,6 +1107,7 @@ async function send(regen = false, payMsg = null) {
       const st = takeStatus(r); r = st.text; lastStatus = st;
       if (!settings.allowActions) r = stripActions(r) || r;
       r = dropEcho(r, lastUser);
+      r = fixNameJosa(r, namesFor(c));
       r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim(); // 한자·일본어 섞임 제거
       if (!settings.allowActions) r = r.split('\n').filter(Boolean).slice(0, 5).join('\n');
       r = dedupeLines(r, messages);
@@ -1925,7 +1959,7 @@ async function sendGroup() {
 - 1:1에서 ${myName}와 단둘이 나눈 사적인 얘기는 다른 사람 앞에서 함부로 꺼내지 않는다.
 - 단톡방에서는 [[복귀:...]] 줄을 붙이지 않는다.
 - 1~2줄로 짧게 쓴다.`;
-      const sys = buildSystem(c, { group: gid }).replace('사용자와 1:1 메신저 대화를 한다', '사용자가 만든 단톡방에서 다른 사람들과 함께 대화한다') + extra;
+      const sys = buildSystem(c, { group: gid, names: members.map(x => x.name) }).replace('사용자와 1:1 메신저 대화를 한다', '사용자가 만든 단톡방에서 다른 사람들과 함께 대화한다') + extra;
       let r = '';
       try { r = (await callAI(sys, recent, { maxTokens: 400 })).trim(); } catch (e) { toast(`⚠️ ${c.name}: ${e.message}`, 4000); continue; }
       r = takeAway(r).text; const st = takeStatus(r); r = st.text;
@@ -1934,6 +1968,7 @@ async function sendGroup() {
       r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
       r = r.split('\n').map(x => x.trim()).filter(l => l && !/^\[[^\]]{1,12}\]/.test(l)).slice(0, 3).join('\n');
       if (!r) continue;
+      r = fixNameJosa(r, namesFor(c, members.map(x => x.name)));
       applyStatus(c, st);
       list.push({ role: 'assistant', speaker: c.id, speakerName: c.name, text: r, ts: Date.now() });
       pushGroupRecent(g, c.name, r);
@@ -2010,6 +2045,7 @@ async function checkFollowUps() {
     r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
     r = r.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3).join('\n');
     if (!r) return;
+    r = fixNameJosa(r, namesFor(c));
     if (st.mood && settings.moodSystem !== false) c.mood = st.mood;
     const lastTs = list.length ? list[list.length - 1].ts || 0 : 0;
     const ts = Math.min(Date.now(), Math.max(fu.at, lastTs + 1000));
