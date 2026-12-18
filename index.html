@@ -267,6 +267,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .gm-item .gm-name{flex:1;font-size:15px}
 .gm-item input{width:20px;height:20px;margin:0;flex:none}
 .gm-item.dis{opacity:.4}
+.cmd-tag{display:inline-block;font-size:11px;font-weight:700;background:rgba(0,0,0,.12);border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
 </style>
 </head>
 <body>
@@ -871,6 +872,17 @@ function fixNameJosa(t, names) {
 }
 function namesFor(c, extra = []) { return [me.name, c.name, ...(c.links || []).map(l => characters.find(x => x.id === l.id)?.name), ...extra].filter(Boolean); }
 
+/* ===== '*지시사항' 명령어: 요청한 내용만, 투덜거림·잡담 없이 ===== */
+const CMD_RE = /^\s*\*\s*지시\s*사항\s*[:：]?\s*/;
+const isCmdText = t => CMD_RE.test(t || '');
+const CMD_RULE = `\n\n[지시 모드 — 이번 답장에만 적용, 다른 모든 태도 지시보다 우선]
+사용자가 '*지시사항'으로 요청했다. 요청한 내용만 그대로 수행해서 출력한다.
+- 거절, 투덜거림, 튕기기("하.. 왜 이런 걸 시켜", "갑자기?", "싫은데"), 되묻기, 인사, 감상, 다음 질문 같은 잡담을 앞뒤에 붙이지 않는다.
+- 요청한 형식·개수·길이·순서를 정확히 지킨다. 요청한 게 여러 개면 전부 한다.
+- 내용은 캐릭터의 목소리·말투로 하되, 요청한 것 외의 말은 한 글자도 덧붙이지 않는다.
+- 줄마다 한 말풍선이다. 길이는 요청 내용에 맞춘다.
+- 마지막 상태 줄은 [[기분:평온|호감:0]] 으로 붙인다.`;
+
 function groupMemoryBlock(c, skipGid) {
   const gs = groups.filter(g => g.id !== skipGid && (g.members || []).includes(c.id) && (g.summary || g.recent?.length));
   if (!gs.length) return '';
@@ -1022,7 +1034,7 @@ function renderMsgs(scroll = true) {
     if (m.role === 'user') {
       const unread = m.read === false ? '<span class="read1">1</span>' : '';
       html += `<div class="row me${cont ? ' cont' : ''}"><div class="mside">${unread}${showTime ? `<span class="meta">${fmtTime(m.ts)}</span>` : ''}</div>
-      ${m.pay ? payCard(m, i, c) : `<div class="bubble" data-i="${i}">${m.image ? `<img src="${m.image}">` : ''}${fmtText(m.text)}</div>`}</div>`;
+      ${m.pay ? payCard(m, i, c) : `<div class="bubble" data-i="${i}">${m.image ? `<img src="${m.image}">` : ''}${isCmdText(m.text) ? `<span class="cmd-tag">지시사항</span>${fmtText(m.text.replace(CMD_RE, ''))}` : fmtText(m.text)}</div>`}</div>`;
     } else html += botRows(m, i, m.speaker ? (characters.find(x => x.id === m.speaker) || { name: m.speakerName || '(나간 사람)', id: '' }) : c, { cont, showTime });
   });
   const tc = curGroupId ? groupTyping : c;
@@ -1088,7 +1100,10 @@ async function send(regen = false, payMsg = null) {
       else { const stranger = characters.find(o => o.id !== c.id && o.name.length >= 2 && lastU.text.includes(o.name)); if (stranger) mention = ` (참고: '${stranger.name}'은(는) 네가 모르는 사람이다. 아는 척하지 말 것.)`; }
     }
     const statusNew = me.statusMsg && c.seenMyStatus !== me.statusMsg && c.seenMyStatus !== undefined ? ` (참고: 상대가 최근 상태메시지를 "${me.statusMsg}"(으)로 바꿨다. 자연스러우면 한 번쯤 아는 척해도 된다.)` : '';
-    const nudge = (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew;
+    const newestU = [...chatMsgs].reverse().find(m => m.role === 'user');
+    const isCmd = !!newestU && !newestU.pay && isCmdText(newestU.text);
+    const nudge = isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
+      : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew;
     if (nudge && recent.length && recent[recent.length - 1].role === 'user') {
       const last = recent[recent.length - 1];
       recent = [...recent.slice(0, -1), { ...last, text: (last.text || '') + `\n\n(연기 메모 — 답장에 언급하지 말 것: ${nudge})` }];
@@ -1098,7 +1113,7 @@ async function send(regen = false, payMsg = null) {
     // 이번 답장의 말풍선 개수를 랜덤으로 (1개 35% · 2개 40% · 3개 25%)
     const roll = Math.random();
     const target = roll < 0.35 ? 1 : roll < 0.75 ? 2 : 3;
-    const bubbleRule = settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '';
+    const bubbleRule = isCmd ? CMD_RULE : settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '';
     let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 };
     const gen = async (extra = '') => {
       streamText = '';
@@ -1106,10 +1121,11 @@ async function send(regen = false, payMsg = null) {
       const aw = takeAway(r); r = aw.text; lastAway = aw;
       const st = takeStatus(r); r = st.text; lastStatus = st;
       if (!settings.allowActions) r = stripActions(r) || r;
-      r = dropEcho(r, lastUser);
+      if (!isCmd) r = dropEcho(r, lastUser);
       r = fixNameJosa(r, namesFor(c));
       r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim(); // 한자·일본어 섞임 제거
-      if (!settings.allowActions) r = r.split('\n').filter(Boolean).slice(0, 5).join('\n');
+      if (!settings.allowActions) r = r.split('\n').filter(Boolean).slice(0, isCmd ? 20 : 5).join('\n');
+      if (isCmd) { lastStatus = { mood: null, delta: 0 }; lastAway = { min: 0 }; return r; } // 지시 모드: 기분·호감 변화 없음, 줄 수 제한 완화
       r = dedupeLines(r, messages);
       if (settings.splitBubbles && r) {
         const ls = r.split('\n').map(x => x.trim()).filter(Boolean), max = target + 1;
@@ -1958,18 +1974,19 @@ async function sendGroup() {
 - ${others.length ? `${others.map(x => x.name).join(', ')} 중 [네가 아는 사람들]에 없는 사람은 이 방에서 처음 알게 된 사이다. 성격에 맞게 어색하게 또는 예의 있게 대한다.` : ''}
 - 1:1에서 ${myName}와 단둘이 나눈 사적인 얘기는 다른 사람 앞에서 함부로 꺼내지 않는다.
 - 단톡방에서는 [[복귀:...]] 줄을 붙이지 않는다.
-- 1~2줄로 짧게 쓴다.`;
+- ${isCmdText(text) ? '이번은 지시 모드다. 아래 [지시 모드] 규칙을 따른다.' : '1~2줄로 짧게 쓴다.'}`;
       const sys = buildSystem(c, { group: gid, names: members.map(x => x.name) }).replace('사용자와 1:1 메신저 대화를 한다', '사용자가 만든 단톡방에서 다른 사람들과 함께 대화한다') + extra;
       let r = '';
-      try { r = (await callAI(sys, recent, { maxTokens: 400 })).trim(); } catch (e) { toast(`⚠️ ${c.name}: ${e.message}`, 4000); continue; }
+      const gCmd = isCmdText(text);
+      try { r = (await callAI(sys + (gCmd ? CMD_RULE : ''), recent, { maxTokens: gCmd ? 900 : 400 })).trim(); } catch (e) { toast(`⚠️ ${c.name}: ${e.message}`, 4000); continue; }
       r = takeAway(r).text; const st = takeStatus(r); r = st.text;
       const en = c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); r = r.replace(new RegExp('^\\s*(?:\\[' + en + '\\]|' + en + '\\s*[:：])\\s*', 'gm'), '');
       if (!settings.allowActions) r = stripActions(r) || r;
       r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
-      r = r.split('\n').map(x => x.trim()).filter(l => l && !/^\[[^\]]{1,12}\]/.test(l)).slice(0, 3).join('\n');
+      r = r.split('\n').map(x => x.trim()).filter(l => l && !/^\[[^\]]{1,12}\]/.test(l)).slice(0, gCmd ? 20 : 3).join('\n');
       if (!r) continue;
       r = fixNameJosa(r, namesFor(c, members.map(x => x.name)));
-      applyStatus(c, st);
+      if (!gCmd) applyStatus(c, st);
       list.push({ role: 'assistant', speaker: c.id, speakerName: c.name, text: r, ts: Date.now() });
       pushGroupRecent(g, c.name, r);
       g.lastText = `${c.name}: ${r.split('\n')[0]}`.slice(0, 60); g.updatedAt = Date.now();
