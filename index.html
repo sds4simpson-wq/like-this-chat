@@ -180,7 +180,11 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .char-item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .crop-stage{margin:14px auto 0;width:100%;max-width:320px;aspect-ratio:1;background:#111;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 #cropCanvas{touch-action:none;display:block}
-.mood-chip{display:none;margin:2px 0 0 6px;font-size:11.5px;color:#2b3440;background:rgba(255,255,255,.6);padding:2px 8px;border-radius:999px;font-weight:600}
+.mood-chip{display:none;margin:2px 0 0 6px;font-size:11.5px;color:#2b3440;background:rgba(255,255,255,.6);padding:2px 8px;border-radius:999px;font-weight:600;max-width:calc(100% - 6px);vertical-align:middle;align-items:center;gap:5px}
+.mood-chip .mc-e,.mood-chip .mc-a{flex:none}
+.mood-chip .mc-m{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:480px){.chat-head{gap:6px;padding:10px 6px 10px 4px}.chat-head .icon-btn{width:32px}.chat-head .back{width:28px}.mood-chip{margin-left:0}}
+.mood-chip .mc-a{color:#e0457b}
 #input{overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
 #input::-webkit-scrollbar{display:none;width:0;height:0}
 .ci-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none;align-self:flex-start;padding-top:3px}
@@ -1664,8 +1668,8 @@ function renderMoodChip(delta) {
   if (!c || settings.moodSystem === false || !settings.showMood) { el.style.display = 'none'; return; }
   const mood = c.mood || '평온', aff = c.affection ?? baseAffection(c);
   const emo = (MOOD_EMOJI.find(([re]) => re.test(mood)) || [0, '🙂'])[1];
-  el.style.display = 'inline-block';
-  el.textContent = `${emo} ${mood} · 호감 ${aff}` + (delta ? ` (${delta > 0 ? '+' : ''}${delta})` : '');
+  el.style.display = 'inline-flex'; el.title = `${mood} · 호감도 ${aff}/100`;
+  el.innerHTML = `<span class="mc-e">${emo}</span><span class="mc-m">${esc(mood)}</span><span class="mc-a">♥${aff}${delta ? ` (${delta > 0 ? '+' : ''}${delta})` : ''}</span>`;
 }
 function renderConceptChip() {
   const c = cur(), chip = $('#btnConcept'), k = activeConcept(c);
