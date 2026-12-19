@@ -869,8 +869,10 @@ function takeAway(t) {
   const m = t.match(AWAY_RE);
   return { text: t.replace(AWAY_RE, '').trim(), min: m ? +m[1] : 0, task: m ? (m[2] || '').trim().slice(0, 30) : '' };
 }
+const SNS_RE = /\[\[\s*SNS\s*[:：]\s*([^\]]+?)\s*\]\]/i;
+function takeSns(t) { const m = t.match(SNS_RE); return { text: t.replace(SNS_RE, '').trim(), post: m ? m[1].split(/\s*\/\s*/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, 400) : '' }; }
 function liveText(t) {
-  t = t.replace(AWAY_RE, '').replace(STATUS_RE, '').replace(/\[\[[^\]]*$/, '').replace(/\[$/, ''); // 상태줄은 화면에 안 보이게
+  t = t.replace(SNS_RE, '').replace(AWAY_RE, '').replace(STATUS_RE, '').replace(/\[\[[^\]]*$/, '').replace(/\[$/, ''); // 상태줄은 화면에 안 보이게
   if (/<\/think>/i.test(t)) t = t.split(/<\/think>/i).pop();
   else if (/<think>/i.test(t)) return '';
   t = t.replace(/<\/?think>/gi, '');
@@ -1048,6 +1050,10 @@ function buildSystem(c, opt = {}) {
       ? `[지금 상황 — 최우선. 대화에서 이미 일어난 일]\n${c.scene.text}\n- 콘셉트·일과 설정보다 이게 우선이다. 이미 한 일(도착, 식사, 이동, 약속 등)을 안 한 것처럼 말하지 않는다. 대화로 상황이 바뀌면 바뀐 대로 말한다.`
       : `[마지막으로 알던 상황 — 약 ${Math.round(hrs)}시간 전]\n${c.scene.text}\n- 시간이 꽤 지났으니 지금은 달라졌을 수 있다. 현재 시각에 맞게 자연스럽게 이어간다.`);
   }
+  if (!opt.group) parts.push(`[SNS]
+- 너는 SNS 계정(@${snsHandle(c)})이 있다. 이 SNS는 글만 올리는 곳이라 사진·영상은 올릴 수 없다. 사진을 찍어 올리겠다거나 사진을 올렸다는 말은 하지 않는다.
+- 상대가 SNS에 글을 올려 달라고 하거나 네가 올리기로 했을 때만, 답장 맨 마지막 줄에 [[SNS:올릴 글]] 을 붙인다(상대에게 안 보이고 실제로 게시된다). 여러 줄이면 ' / '로 구분. 예) [[SNS:오늘 날씨 미쳤다 ☀️ / 산책 가실 분]]
+- 올려 달라는 내용이 사진이 필요한 거면 글로 바꿔서 올린다.`);
   const myPosts = snsPosts.filter(p => p.cid === c.id && Date.now() - p.ts < 3 * 86400000).slice(-2);
   if (myPosts.length) parts.push(`[네가 최근 SNS(@${snsHandle(c)})에 올린 글]\n${myPosts.map(p => `- ${fmtAgo(p.ts)} 전: ${p.text.replace(/\n/g, ' / ')}${p.liked ? ' (상대가 좋아요 누름)' : ''}${(p.comments || []).filter(x => x.who === 'me').slice(-1).map(x => ` (상대 댓글: "${x.text}")`).join('')}${visibleCmts(p).filter(x => x.who !== 'me' && x.who !== c.id).slice(-2).map(x => ` (${characters.find(o => o.id === x.who)?.name || '누군가'} 댓글: "${x.text}")`).join('')}`).join('\n')}\n- 상대가 SNS 얘기를 꺼내면 알고 있다. 네가 먼저 꺼내는 건 가끔만.`);
   if (c.banned) parts.push(`[금지 주제]\n${c.banned}\n이 주제는 먼저 꺼내지 않는다. 사용자가 꺼내면 캐릭터답게 자연스럽게 화제를 돌린다.`);
@@ -1255,10 +1261,11 @@ async function send(regen = false, payMsg = null) {
     const roll = Math.random();
     const target = roll < 0.35 ? 1 : roll < 0.75 ? 2 : 3;
     const bubbleRule = isCmd ? CMD_RULE : settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '';
-    let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 };
+    let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 }, lastSns = '';
     const gen = async (extra = '') => {
       streamText = '';
       let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8) }) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
+      const sn = takeSns(r); r = sn.text; if (sn.post) lastSns = sn.post;
       const aw = takeAway(r); r = aw.text; lastAway = aw;
       const st = takeStatus(r); r = st.text; lastStatus = st;
       if (!settings.allowActions) r = stripActions(r) || r;
@@ -1286,6 +1293,7 @@ async function send(regen = false, payMsg = null) {
     if (!viewing) c.unread = (c.unread || 0) + splitLines(reply).length;
     c.lastText = reply.replace(/\*[^*]*\*/g, '').trim().slice(0, 60); c.updatedAt = Date.now(); c.seenMyStatus = me.statusMsg || '';
     schedulePing(c);
+    if (lastSns) postFromChat(c, lastSns);
     c.followUp = settings.followUp !== false && !c.autoOff?.follow && lastAway.min > 0 ? { at: Date.now() + Math.min(lastAway.min, settings.followMax || 30) * 60000, task: lastAway.task || '하던 일', min: lastAway.min } : null;
     if (lastStatus.scene) c.scene = { text: lastStatus.scene, ts: Date.now() };
     if (settings.moodSystem !== false && (lastStatus.mood || lastStatus.delta)) {
@@ -2220,7 +2228,7 @@ async function sendGroup() {
       let r = '';
       const gCmd = isCmdText(text);
       try { r = (await callAIRetry(sys + (gCmd ? CMD_RULE : ''), recent, { maxTokens: gCmd ? 1200 : 800 })).trim(); } catch (e) { toast(`⚠️ ${c.name}: ${e.message}`, 4000); continue; }
-      r = takeAway(r).text; const st = takeStatus(r); r = st.text;
+      r = takeSns(takeAway(r).text).text; const st = takeStatus(r); r = st.text;
       const en = c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); r = r.replace(new RegExp('^\\s*(?:\\[' + en + '\\]|' + en + '\\s*[:：])\\s*', 'gm'), '');
       if (!settings.allowActions) r = stripActions(r) || r;
       r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
@@ -2426,7 +2434,8 @@ ${dt.hobby ? '취미·관심사: ' + dt.hobby + '\n' : ''}${dt.likes ? '좋아�
 규칙:
 - 불특정 다수가 보는 공개 SNS 글이다. 특정 상대(사용자)에게 말 거는 메신저 말투가 아니다. 사용자와의 사적인 일은 직접 드러내지 않는다(티 나지 않게 은근히 암시하는 정도는 가능).
 - 1~4줄. 캐릭터 말투로 혼잣말·일상 기록·짧은 생각처럼. 해시태그는 0~3개(안 붙여도 됨). 이모지는 캐릭터에 맞게.
-- 회사·업무 얘기는 피한다. 행동 묘사(*...*)나 따옴표 없이 글 내용만 출력한다.`;
+- 회사·업무 얘기는 피한다. 행동 묘사(*...*)나 따옴표 없이 글 내용만 출력한다.
+- 글만 올리는 SNS다. 사진·영상이 첨부된 것처럼 쓰지 않는다("사진 보세요", "📸 오늘의 사진", "(사진)" 같은 말 금지). 본 것은 글로 묘사한다.`;
     let r = (await callAIRetry('너는 캐릭터가 되어 SNS 글을 쓰는 작가다. 글 내용만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.9, maxTokens: 900 })).trim();
     r = (cleanThink ? cleanThink(r) : r).replace(STATUS_RE, '').replace(AWAY_RE, '').replace(/^["'“”]+|["'“”]+$/g, '').replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
     r = r.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 6).join('\n');
@@ -2439,6 +2448,15 @@ ${dt.hobby ? '취미·관심사: ' + dt.hobby + '\n' : ''}${dt.likes ? '좋아�
     return true;
   } catch (e) { if (manual) toast('⚠️ ' + (e.message || '글을 받지 못했어요'), 4000); console.warn('sns', e); return false; }
   finally { snsBusy = false; }
+}
+// 채팅에서 "SNS에 올려줘" → 캐릭터가 [[SNS:...]]로 남긴 글을 실제로 게시 (추가 요청 없음)
+async function postFromChat(c, text) {
+  text = text.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').trim(); if (!text) return;
+  const lastTs = Math.max(0, ...snsPosts.map(x => x.ts));
+  const p = { id: uid(), cid: c.id, text, ts: Math.max(Date.now(), lastTs + 1000), likes: likesFor(c), liked: false, comments: [], seen: currentTab === 'sns', fromChat: true };
+  snsPosts.push(p); await saveSns(); updateSnsBadge(); if (currentTab === 'sns') renderSns();
+  toast(`🧵 ${c.name}이(가) SNS에 글을 올렸어요`, 3000);
+  setTimeout(() => autoComments(p).then(() => { if (currentTab === 'sns') renderSns(); }), 300);
 }
 async function checkPosts(now = Date.now()) {
   if (snsBusy) return;
@@ -2460,7 +2478,7 @@ async function deliverProactive(c, extra, at, kind) {
   const recent = [...chatOnly(list).slice(-settings.ctx), { role: 'user', text: '(시간이 흘렀다. 상대는 그동안 메시지를 보내지 않았다. 이제 네가 먼저 연락할 차례다.)' }];
   let r = (await callAIRetry(buildSystem(c, { recent: list.slice(-6) }) + extra, recent, { maxTokens: 800 })).trim();
   r = cleanThink ? cleanThink(r) : r;
-  r = takeAway(r).text; const st = takeStatus(r); r = st.text;
+  r = takeSns(takeAway(r).text).text; const st = takeStatus(r); r = st.text;
   if (!settings.allowActions) r = stripActions(r) || r;
   r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
   r = r.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3).join('\n');
