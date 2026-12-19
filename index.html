@@ -278,6 +278,50 @@ details.more summary::-webkit-details-marker{display:none}
 details.more summary::after{content:' ▾';color:var(--sub)}
 details.more[open] summary::after{content:' ▴'}
 details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin-left:4px}
+/* ===== SNS (스레드 스타일) ===== */
+#paneSns{background:#fff}
+.sns-empty{padding:40px 24px;text-align:center;color:var(--sub);font-size:14px;line-height:1.6}
+.post{display:flex;gap:11px;padding:14px 16px 10px;border-bottom:1px solid #efefef}
+.post .pav{width:36px;height:36px;border-radius:50%;flex:none;overflow:hidden;background:#d9d9d9;display:grid;place-items:center;color:#fff;font-weight:700;cursor:pointer}
+.post .pav img{width:100%;height:100%;object-fit:cover}
+.post .pbody{flex:1;min-width:0}
+.post .phead{display:flex;align-items:center;gap:6px}
+.post .phandle{font-weight:700;font-size:14.5px;color:#000;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.post .ptime{color:#999;font-size:14px;flex:none}
+.post .pmore{margin-left:auto;color:#999;font-size:18px;line-height:1;padding:0 2px;flex:none}
+.post .ptext{font-size:15px;line-height:1.45;color:#000;white-space:pre-wrap;word-break:break-word;margin-top:2px}
+.post .ptext .tag{color:#0064e0}
+.post .pact{display:flex;gap:16px;margin-top:9px;color:#424242;align-items:center}
+.post .pact button{display:flex;align-items:center;gap:4px;color:#424242;font-size:13px;padding:2px 0}
+.post .pact svg{width:20px;height:20px}
+.post .pact .liked{color:#ff3040}
+.post .pact .dim{opacity:.35;pointer-events:none}
+.sns-prof{padding:18px 16px 14px;border-bottom:1px solid #efefef}
+.sns-prof .row1{display:flex;align-items:center;gap:12px}
+.sns-prof .nm{font-size:22px;font-weight:800}
+.sns-prof .hd{font-size:14px;color:#555;margin-top:2px}
+.sns-prof .pav{width:64px;height:64px;border-radius:50%;overflow:hidden;margin-left:auto;background:#d9d9d9;display:grid;place-items:center;color:#fff;font-weight:700;font-size:24px}
+.sns-prof .pav img{width:100%;height:100%;object-fit:cover}
+.sns-prof .meta{font-size:13px;color:#999;margin-top:10px}
+.sns-prof .btns2{display:flex;gap:8px;margin-top:12px}
+.sns-prof .btns2 button{flex:1;border:1px solid #dbdbdb;border-radius:10px;padding:8px;font-weight:700;font-size:14px;background:#fff}
+.av-pick2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.av-pick2 .cell{display:flex;flex-direction:column;align-items:center;gap:6px;border:1px solid var(--line,#e5e5e5);border-radius:12px;padding:10px}
+.av-pick2 .cap{font-size:12px;color:var(--sub);font-weight:700}
+.av-pick2 .round{border-radius:50% !important}
+.av-pick2 .btn{white-space:nowrap}
+.cmt{display:flex;gap:10px;padding:10px 0;border-top:1px solid #f0f0f0}
+.cmt .pav{width:30px;height:30px;border-radius:50%;flex:none;overflow:hidden;background:#d9d9d9;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px}
+.cmt .pav img{width:100%;height:100%;object-fit:cover}
+.cmt .chd{font-size:13.5px}.cmt .chd b{color:#000}.cmt .chd span{color:#999;margin-left:6px}
+.cmt .ctx{font-size:14.5px;line-height:1.4;white-space:pre-wrap;word-break:break-word;margin-top:1px}
+.cmt.me .pav{background:#9aa7b5}
+.cmt-typing{font-size:13px;color:#999;padding:8px 0}
+#mPost .modal{display:flex;flex-direction:column}
+#mPost .post{padding:4px 0 10px;border-bottom:0}
+#mPost .cmt-in{display:flex;gap:8px;margin-top:10px;align-items:flex-end}
+#mPost .cmt-in textarea{flex:1;min-height:40px;max-height:120px;resize:none;margin:0}
+#mPost .cmt-in #mpSend{flex:none;width:auto;padding:10px 16px}
 </style>
 </head>
 <body>
@@ -287,6 +331,7 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
       <div class="tab-title" id="tabTitle">친구</div>
       <div style="display:flex">
         <button class="icon-btn" id="btnAddGroup" title="단톡방 만들기" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M12 9v6M9 12h6"/></svg></button>
+        <button class="icon-btn" id="btnSnsNow" title="새 글 받기" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
         <button class="icon-btn" id="btnAddChar" title="친구 추가"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="8" r="4"/><path d="M2 21c1.4-3.8 4.3-5.7 8-5.7 1.4 0 2.6.3 3.7.8M19 14v6M16 17h6"/></svg></button>
         <button class="icon-btn" id="btnMe" title="내 정보" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
         <button class="icon-btn" id="btnSettings" title="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -294,9 +339,11 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
     </div>
     <div class="tab-pane" id="paneFriends"><div id="friendList"></div></div>
     <div class="tab-pane" id="paneChats" style="display:none"><div class="char-list" id="charList"></div></div>
+    <div class="tab-pane" id="paneSns" style="display:none"><div id="snsHead"></div><div id="snsFeed"></div></div>
     <nav class="tabbar">
       <button data-tab="friends" class="on"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c1.4-4.3 4.6-6.4 8.5-6.4s7.1 2.1 8.5 6.4z"/></svg><span>친구</span></button>
       <button data-tab="chats"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.8 5.3 4.6 6.7L5.7 21l4-2.4c.7.1 1.5.2 2.3.2 5.5 0 10-3.6 10-8s-4.5-8-10-8z"/></svg><span>채팅</span><i class="tab-badge" id="tabBadge"></i></button>
+      <button data-tab="sns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16.5 11.3c-.3-2.6-2-4-4.4-4-2.6 0-4.3 1.8-4.3 4.7s1.7 4.8 4.3 4.8c1.9 0 3.6-1 3.6-3.2 0-2.4-2.4-3.2-4.3-2.6-1.4.4-1.9 1.6-1.4 2.5"/><path d="M19.5 7.5C18 4.6 15.4 3 12.1 3 7 3 3.5 6.7 3.5 12s3.5 9 8.6 9c3.1 0 5.6-1.3 7-3.7"/></svg><span>SNS</span><i class="tab-badge" id="snsBadge"></i></button>
     </nav>
   </aside>
 
@@ -328,6 +375,14 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
   </main>
 </div>
 
+<!-- SNS 게시글 + 댓글 -->
+<div class="modal-bg" id="mPost"><div class="modal">
+  <div id="mpBody"></div>
+  <div id="mpCmts"></div>
+  <div class="cmt-in"><textarea id="mpInput" rows="1" placeholder="답글 남기기…"></textarea><button class="btn primary" id="mpSend">게시</button></div>
+  <div class="btns" style="margin-top:8px"><button class="btn" data-close>닫기</button></div>
+</div></div>
+
 <!-- 단톡방 만들기 / 관리 -->
 <div class="modal-bg" id="mGroup"><div class="modal">
   <h2 id="gmTitle">단톡방 만들기</h2>
@@ -348,14 +403,16 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
 <div class="modal-bg" id="mChar"><div class="modal">
   <h2 id="mCharTitle">새 캐릭터</h2>
   <button class="btn" id="cSample" style="width:100%;margin-top:12px">✨ 예시 캐릭터로 채우기 (하린)</button>
-  <div class="av-pick" style="margin-top:14px">
-    <div class="avatar" id="cAvatarPrev">?</div>
-    <div>
-      <button class="btn" id="cAvatarBtn" style="flex:none;padding:9px 14px">프로필 사진 선택</button>
-      <input type="file" id="cAvatarFile" accept="image/*" hidden>
-    </div>
+  <div class="av-pick2">
+    <div class="cell"><div class="cap">채팅 프사</div><div class="avatar" id="cAvatarPrev">?</div>
+      <button class="btn" id="cAvatarBtn" style="padding:7px 12px;font-size:13px">사진 선택</button><input type="file" id="cAvatarFile" accept="image/*" hidden></div>
+    <div class="cell"><div class="cap">SNS 프사</div><div class="avatar round" id="cSnsAvatarPrev">?</div>
+      <div style="display:flex;gap:4px"><button class="btn" id="cSnsAvatarBtn" style="padding:7px 12px;font-size:13px">사진 선택</button><button class="btn" id="cSnsAvatarDel" style="padding:7px 9px;font-size:13px">✕</button></div><input type="file" id="cSnsAvatarFile" accept="image/*" hidden></div>
   </div>
+  <div class="hint" style="margin-top:6px">SNS 프사를 비워두면 채팅 프사를 같이 써요.</div>
   <label>이름</label><input id="cName" placeholder="예: 하린">
+  <label>SNS 계정</label><input id="cSnsId" placeholder="예: harin_0412 (비워두면 이름으로 자동)" autocapitalize="off" autocomplete="off">
+  <label>SNS 팔로워 수</label><input id="cSnsFollowers" type="number" min="0" placeholder="비워두면 랜덤으로 정해져요 (좋아요 수가 여기에 비례)">
   <label>한 줄 소개 (목록에 표시)</label><input id="cTagline" placeholder="예: 동네 카페 사장, 무뚝뚝하지만 다정함">
   <label>성격·배경 설정</label>
   <textarea id="cPersona" rows="5" placeholder="나이, 직업, 사는 곳, 성격, 나와의 관계, 나에 대한 감정 등을 적어주세요."></textarea>
@@ -387,8 +444,14 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
     <option value="4">4 · 철벽, 마음 얻기 어려움</option>
   </select>
   <div class="hint">숫자가 클수록 거절하고, 놀리고, 자기 기분과 일정을 앞세워요. 관계 진도도 천천히 나가요.</div>
-  <div class="switch" style="margin-top:10px"><span>선톡 보내기 (이 캐릭터가 가끔 먼저 말 걸기)</span><input type="checkbox" id="cPing"></div>
-  <div class="hint">횟수·시간대·간격은 ⚙️ 설정의 '선톡'에서 정해요. 선톡 1번에 요청 1회.</div>
+  <label style="margin-top:14px">자동 기능 (크레딧이 자동으로 쓰이는 것)</label>
+  <div class="hint" style="margin-top:0">안 쓰는 캐릭터는 전부 끄면 이 캐릭터 때문에 크레딧이 나가지 않아요. ⚙️ 설정에서 꺼 둔 기능은 여기서 켜도 동작하지 않아요.</div>
+  <div class="switch" style="margin-top:6px"><span>선톡 보내기 (가끔 먼저 말 걸기)</span><input type="checkbox" id="cPing"></div>
+  <div class="switch"><span>SNS 활동 (글 올리기·댓글 달기)</span><input type="checkbox" id="cSnsOn"></div>
+  <div class="switch"><span>상태메시지 자동 변경 (하루 1번)</span><input type="checkbox" id="cAutoStatus"></div>
+  <div class="switch"><span>볼일 끝나면 먼저 연락</span><input type="checkbox" id="cAutoFollow"></div>
+  <div class="switch"><span>대화 자동 기억 정리·요약</span><input type="checkbox" id="cAutoMem"></div>
+  <button class="btn" id="cAutoAllOff" style="width:100%;margin-top:6px">자동 기능 전부 끄기</button>
   <label>금지 주제 (선택)</label>
   <textarea id="cBanned" rows="2" placeholder="이 캐릭터가 절대 꺼내거나 이어가지 않을 주제. 예: 전 연인 이야기, 정치"></textarea>
   <label>콘셉트 (상황극 설정)</label>
@@ -499,6 +562,9 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
     <div><div class="hint" style="margin:0 0 4px">끝 시각 (0~24)</div><input id="sPingTo" type="number" min="0" max="24" value="23"></div>
   </div>
   <div class="hint">마지막 대화 후 '최소 시간'~그 2배 사이 랜덤한 때, 시간대 안에서만 와요. 답하지 않은 선톡이 있으면 다음 선톡은 쉬어요.</div>
+  <label>SNS 게시글 (캐릭터 편집에서 켠 캐릭터만)</label>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><div><div class="hint" style="margin:0 0 4px">캐릭터당 하루 최대 게시글</div><input id="sSnsMax" type="number" min="0" max="5" value="1"></div><div><div class="hint" style="margin:0 0 4px">글당 캐릭터끼리 댓글 최대</div><input id="sSnsCmt" type="number" min="0" max="5" value="2"></div></div>
+  <div class="hint">선톡과 같은 시간대 안에서 랜덤한 때에 올라와요. 게시글 1개·댓글 1개에 각각 요청 1회. 캐릭터끼리 댓글은 '아는 사람'으로 연결되고 SNS 활동을 켠 캐릭터만 달아요(0이면 안 달아요).</div>
   <div class="switch"><span>감정·호감도 시스템 (무례하면 화냄)</span><input type="checkbox" id="sMood"></div>
   <div class="switch"><span>대화방 위에 기분·호감도 표시</span><input type="checkbox" id="sShowMood"></div>
   <div class="switch"><span>말풍선 나눠서 보내기 (카톡처럼)</span><input type="checkbox" id="sSplit"></div>
@@ -961,6 +1027,8 @@ function buildSystem(c, opt = {}) {
       ? `[지금 상황 — 최우선. 대화에서 이미 일어난 일]\n${c.scene.text}\n- 콘셉트·일과 설정보다 이게 우선이다. 이미 한 일(도착, 식사, 이동, 약속 등)을 안 한 것처럼 말하지 않는다. 대화로 상황이 바뀌면 바뀐 대로 말한다.`
       : `[마지막으로 알던 상황 — 약 ${Math.round(hrs)}시간 전]\n${c.scene.text}\n- 시간이 꽤 지났으니 지금은 달라졌을 수 있다. 현재 시각에 맞게 자연스럽게 이어간다.`);
   }
+  const myPosts = snsPosts.filter(p => p.cid === c.id && Date.now() - p.ts < 3 * 86400000).slice(-2);
+  if (myPosts.length) parts.push(`[네가 최근 SNS(@${snsHandle(c)})에 올린 글]\n${myPosts.map(p => `- ${fmtAgo(p.ts)} 전: ${p.text.replace(/\n/g, ' / ')}${p.liked ? ' (상대가 좋아요 누름)' : ''}${(p.comments || []).filter(x => x.who === 'me').slice(-1).map(x => ` (상대 댓글: "${x.text}")`).join('')}${visibleCmts(p).filter(x => x.who !== 'me' && x.who !== c.id).slice(-2).map(x => ` (${characters.find(o => o.id === x.who)?.name || '누군가'} 댓글: "${x.text}")`).join('')}`).join('\n')}\n- 상대가 SNS 얘기를 꺼내면 알고 있다. 네가 먼저 꺼내는 건 가끔만.`);
   if (c.banned) parts.push(`[금지 주제]\n${c.banned}\n이 주제는 먼저 꺼내지 않는다. 사용자가 꺼내면 캐릭터답게 자연스럽게 화제를 돌린다.`);
   if (c.examples) parts.push(`[대화 예시 — 말투 참고용]\n${c.examples}`);
   if (me.name || me.about || me.statusMsg) parts.push(`[대화 상대(사용자)]\n${me.name ? '이름/호칭: ' + me.name + '\n' : ''}${me.about ? me.about + '\n' : ''}${me.statusMsg ? `현재 메신저 상태메시지: "${me.statusMsg}" (상대의 근황을 짐작하는 참고용. 매번 언급하지 않는다)` : ''}`.trim());
@@ -996,7 +1064,7 @@ ${bodyOn ? `- [몸 상태·직접 만남] 지금 둘이 실제로 함께 있으�
   상황: 이번 답장 직후 너(와 상대)가 어디서 무엇을 하고 있는지 25자 안팎. 대화로 바뀐 게 없으면 이전 상황을 그대로 쓴다. 예) [[기분:설렘|호감:+2|상황:동섭 집 거실, 같이 저녁 먹는 중]] / [[기분:평온|호감:0|상황:집 침대에서 메신저로 대화 중]]`);
   }
   if (settings.moodSystem === false) parts.push(`[상황 표시]\n- 답장 맨 마지막 줄에 [[기분:평온|호감:0|상황:지금 상황]] 을 붙인다(상대에게 안 보임). 상황은 이번 답장 직후 너(와 상대)가 어디서 무엇을 하는지 25자 안팎. 바뀐 게 없으면 이전 그대로.`);
-  if (settings.followUp !== false) parts.push(`[자리 비움 → 나중에 먼저 연락]
+  if (settings.followUp !== false && !c.autoOff?.follow && !opt.group) parts.push(`[자리 비움 → 나중에 먼저 연락]
 - 네가 '샤워하고 올게', '밥 먹고 연락할게'처럼 잠깐 자리를 비운다고 말했을 때만 맨 마지막 줄에 [[복귀:분|할일:짧은 설명]] 을 붙인다(분은 1~${settings.followMax || 30}, 상대에게 안 보임). 예) [[복귀:20|할일:샤워]]
 - 자리 비울 핑계를 굳이 만들지 않는다.`);
   const att = ATTITUDE[c.attitude ?? 2];
@@ -1197,7 +1265,7 @@ async function send(regen = false, payMsg = null) {
     if (!viewing) c.unread = (c.unread || 0) + splitLines(reply).length;
     c.lastText = reply.replace(/\*[^*]*\*/g, '').trim().slice(0, 60); c.updatedAt = Date.now(); c.seenMyStatus = me.statusMsg || '';
     schedulePing(c);
-    c.followUp = settings.followUp !== false && lastAway.min > 0 ? { at: Date.now() + Math.min(lastAway.min, settings.followMax || 30) * 60000, task: lastAway.task || '하던 일', min: lastAway.min } : null;
+    c.followUp = settings.followUp !== false && !c.autoOff?.follow && lastAway.min > 0 ? { at: Date.now() + Math.min(lastAway.min, settings.followMax || 30) * 60000, task: lastAway.task || '하던 일', min: lastAway.min } : null;
     if (lastStatus.scene) c.scene = { text: lastStatus.scene, ts: Date.now() };
     if (settings.moodSystem !== false && (lastStatus.mood || lastStatus.delta)) {
       if (lastStatus.mood) c.mood = lastStatus.mood;
@@ -1221,7 +1289,7 @@ async function send(regen = false, payMsg = null) {
 /* ================= 장기 기억 ================= */
 let memRunning = false;
 async function maybeMaintainMemory(c) {
-  if (!settings.autoMem || memRunning) return;
+  if (!settings.autoMem || c.autoOff?.mem || memRunning) return;
   const userCount = messages.filter(m => m.role === 'user').length;
   if (!messages.length || messages[messages.length - 1].role !== 'assistant') return;
   try {
@@ -1427,7 +1495,7 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeM(
 document.querySelectorAll('.modal-bg').forEach(bg => bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('show'); }));
 
 /* ---- 캐릭터 편집 ---- */
-let editing = null, editAvatar = null, editConcepts = [], editLinks = [];
+let editing = null, editAvatar = null, editSnsAvatar = null, editConcepts = [], editLinks = [];
 const LINK_TYPES = ['현직장 동료', '전직장 동료', '소꿉친구', '초등학교 동창', '중학교 동창', '고등학교 동창', '대학 동기', '연적 (사용자의 전·현 연인)', '건너서 아는 사이'];
 const TYPE_HINT = {
   '연적 (사용자의 전·현 연인)': '둘 중 한 명은 사용자의 전 연인, 다른 한 명은 지금 연인이다(누가 전·현인지는 각자의 캐릭터 설정·콘셉트를 따른다). 사용자를 사이에 두고 서로를 의식한다. 상대 얘기가 나오면 질투·견제·비교·신경 쓰임이 묻어나고, 사용자가 상대와 연락하거나 만나는 걸 예민하게 받아들인다',
@@ -1504,6 +1572,7 @@ function setDetailFields(d) { DETAIL_KEYS.forEach(([k, id]) => { $('#' + id).val
 function getDetailFields() { const d = {}; DETAIL_KEYS.forEach(([k, id]) => { const v = $('#' + id).value.trim(); if (v) d[k] = v; }); return d; }
 function updateMoreCnt() { const n = DETAIL_KEYS.filter(([, id]) => $('#' + id).value.trim()).length; $('#cMoreCnt').textContent = `${n}/${DETAIL_KEYS.length}`; }
 document.addEventListener('input', e => { if (e.target.id && e.target.id.startsWith('d') && DETAIL_KEYS.some(([, id]) => id === e.target.id)) updateMoreCnt(); });
+$('#cAutoAllOff').onclick = () => { ['#cPing', '#cSnsOn', '#cAutoStatus', '#cAutoFollow', '#cAutoMem'].forEach(id => { $(id).checked = false; }); toast('저장을 누르면 적용돼요'); };
 $('#cAutoFill').onclick = async () => {
   const empty = DETAIL_KEYS.filter(([, id]) => !$('#' + id).value.trim());
   if (!empty.length) return toast('빈 칸이 없어요');
@@ -1573,13 +1642,15 @@ $('#cSample').onclick = async () => {
 };
 $('#cAddConcept').onclick = () => { editConcepts.push({ id: uid(), name: '', setup: '', greeting: '' }); renderConceptEditor(); };
 function openCharEditor(c) {
-  editing = c || null; editAvatar = c?.avatar || null;
+  editing = c || null; editAvatar = c?.avatar || null; editSnsAvatar = c?.snsAvatar || null; showSnsAv();
+  $('#cSnsId').value = c?.snsId || ''; $('#cSnsOn').checked = !!c?.snsOn; $('#cSnsFollowers').value = c?.snsFollowers ?? '';
   $('#mCharTitle').textContent = c ? '캐릭터 편집' : '새 캐릭터';
   $('#cName').value = c?.name || ''; $('#cTagline').value = c?.tagline || '';
   $('#cPersona').value = c?.persona || ''; $('#cStyle').value = c?.style || '';
   $('#cExamples').value = c?.examples || ''; $('#cGreeting').value = c?.greeting || '';
   $('#cRate').value = c?.rate || 1; $('#cPitch').value = c?.pitch || 1;
   $('#cBanned').value = c?.banned || ''; $('#cRules').value = c?.rules || ''; $('#cStatus').value = c?.statusMsg || ''; editBg = c?.bg || null; renderBgSwatches(); $('#cAttitude').value = String(c?.attitude ?? 2); $('#cPing').checked = !!c?.selfTalk;
+  $('#cAutoStatus').checked = !c?.autoOff?.status; $('#cAutoFollow').checked = !c?.autoOff?.follow; $('#cAutoMem').checked = !c?.autoOff?.mem;
   editConcepts = JSON.parse(JSON.stringify(c?.concepts || []));
   setDetailFields(c?.detail); $('#cMore').open = false;
   renderConceptEditor();
@@ -1593,10 +1664,15 @@ function openCharEditor(c) {
 $('#btnAddChar').onclick = () => openCharEditor(null);
 $('#btnEditChar').onclick = () => curGroupId ? openGroupEditor(curGroupId) : openCharEditor(cur());
 $('#cAvatarBtn').onclick = () => $('#cAvatarFile').click();
+function showSnsAv() { $('#cSnsAvatarPrev').innerHTML = editSnsAvatar ? `<img src="${editSnsAvatar}">` : (editAvatar ? `<img src="${editAvatar}" style="opacity:.45">` : '?'); }
+$('#cSnsAvatarBtn').onclick = () => $('#cSnsAvatarFile').click();
+$('#cSnsAvatarDel').onclick = () => { editSnsAvatar = null; showSnsAv(); };
+$('#cSnsAvatarFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; openCropper(await fileToDataURL(f, 2048, 0.92), out => { editSnsAvatar = out; showSnsAv(); }); };
+$('#cSnsAvatarPrev').style.cursor = 'pointer'; $('#cSnsAvatarPrev').onclick = () => { if (editSnsAvatar) openCropper(editSnsAvatar, out => { editSnsAvatar = out; showSnsAv(); }); };
 $('#cAvatarFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const src = await fileToDataURL(f, 2048, 0.92);
-  openCropper(src, out => { editAvatar = out; $('#cAvatarPrev').innerHTML = `<img src="${editAvatar}">`; });
+  openCropper(src, out => { editAvatar = out; $('#cAvatarPrev').innerHTML = `<img src="${editAvatar}">`; showSnsAv(); });
 };
 if (!$('#cAvatarPrev').dataset.cropBound) { $('#cAvatarPrev').dataset.cropBound = 1; $('#cAvatarPrev').style.cursor = 'pointer';
   $('#cAvatarPrev').onclick = () => { if (editAvatar) openCropper(editAvatar, out => { editAvatar = out; $('#cAvatarPrev').innerHTML = `<img src="${editAvatar}">`; }); }; }
@@ -1661,14 +1737,14 @@ $('#cSave').onclick = async () => {
   const name = $('#cName').value.trim(); if (!name) return toast('이름을 입력해주세요');
   const data = { name, tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
     examples: $('#cExamples').value.trim(), greeting: $('#cGreeting').value.trim(), avatar: editAvatar, rate: +$('#cRate').value || 1, pitch: +$('#cPitch').value || 1,
-    banned: $('#cBanned').value.trim(), rules: $('#cRules').value.trim(), statusMsg: $('#cStatus').value.trim(), bg: editBg, attitude: +$('#cAttitude').value, selfTalk: $('#cPing').checked, detail: getDetailFields(),
+    banned: $('#cBanned').value.trim(), rules: $('#cRules').value.trim(), statusMsg: $('#cStatus').value.trim(), bg: editBg, attitude: +$('#cAttitude').value, selfTalk: $('#cPing').checked, snsOn: $('#cSnsOn').checked, snsId: $('#cSnsId').value.trim().replace(/^@+/, '').replace(/\s+/g, '_').slice(0, 30), snsAvatar: editSnsAvatar, snsFollowers: $('#cSnsFollowers').value !== '' ? Math.max(0, Math.round(+$('#cSnsFollowers').value || 0)) : (editing?.snsFollowers ?? Math.round(150 + Math.random() ** 2 * 3000)), autoOff: { status: !$('#cAutoStatus').checked, follow: !$('#cAutoFollow').checked, mem: !$('#cAutoMem').checked }, detail: getDetailFields(),
     links: editLinks.filter((l, i, a) => l.id && l.id !== editing?.id && a.findIndex(x => x.id === l.id) === i).map(l => ({ id: l.id, type: l.type, close: l.close, nick: (l.nick || '').trim(), speech: l.speech || '', greet: (l.greet || '').trim() })),
     concepts: editConcepts.filter(k => k.name.trim()).map(k => ({ ...k, name: k.name.trim(), setup: (k.setup || '').trim(), greeting: (k.greeting || '').trim() })) };
   if (editing && editing.activeConcept && !data.concepts.some(k => k.id === editing.activeConcept)) data.activeConcept = null;
   let id;
   if (editing) { Object.assign(editing, data); id = editing.id; }
   else { id = uid(); characters.push({ id, ...data, memories: [], summary: '', summarizedUpTo: 0, updatedAt: Date.now() }); }
-  { const sc = characters.find(x => x.id === id); if (!sc.selfTalk) sc.nextPing = null; else if (!sc.nextPing) schedulePing(sc); }
+  { const sc = characters.find(x => x.id === id); if (!sc.selfTalk) sc.nextPing = null; else if (!sc.nextPing) schedulePing(sc); if (!sc.snsOn) sc.nextPost = null; else if (!sc.nextPost) schedulePost(sc); }
   syncLinks(characters.find(x => x.id === id), new Map(editLinks.map(l => [l.id, { nick: (l.tNick || '').trim(), speech: l.tSpeech || '', greet: (l.tGreet || '').trim() }])));
   await saveChars(); closeM($('#cSave')); renderList(); openChat(id);
 };
@@ -1786,7 +1862,7 @@ function fillSettings(p) {
 }
 $('#btnSettings').onclick = () => { fillSettings(settings.provider); $('#sTemp').value = settings.temp; $('#sCtx').value = settings.ctx;
   $('#sAutoMem').checked = settings.autoMem; $('#sAutoTts').checked = settings.autoTts;
-  $('#sPingMax').value = settings.pingMax ?? 2; $('#sPingGap').value = settings.pingGap ?? 3; $('#sPingFrom').value = settings.pingFrom ?? 9; $('#sPingTo').value = settings.pingTo ?? 23;
+  $('#sSnsMax').value = settings.snsMax ?? 1; $('#sSnsCmt').value = settings.snsCmt ?? 2; $('#sPingMax').value = settings.pingMax ?? 2; $('#sPingGap').value = settings.pingGap ?? 3; $('#sPingFrom').value = settings.pingFrom ?? 9; $('#sPingTo').value = settings.pingTo ?? 23;
 $('#sFollow').checked = settings.followUp !== false; $('#sFollowMax').value = settings.followMax || 30; $('#sAutoStatus').checked = settings.autoStatus !== false; $('#sMood').checked = settings.moodSystem !== false; $('#sShowMood').checked = !!settings.showMood; $('#sSplit').checked = settings.splitBubbles !== false; $('#sMemEvery').value = settings.memEvery || 15; $('#sActions').checked = !!settings.allowActions; $('#sNoThink').checked = !!settings.noThink; $('#sTimeout').value = settings.timeoutSec || 180; openM('#mSet'); };
 $('#sProvider').onchange = e => { const prev = settings.provider; settings.keys[prev] ??= settings.keys[prev]; fillSettings(e.target.value); };
 $('#sKey').onchange = () => { settings.keys[$('#sProvider').value] = $('#sKey').value.trim(); };
@@ -1817,7 +1893,7 @@ $('#sSave').onclick = async () => {
   settings.autoMem = $('#sAutoMem').checked; settings.autoTts = $('#sAutoTts').checked;
   const num = (sel, lo, hi, d) => { const v = +$(sel).value; return isFinite(v) && $(sel).value !== '' ? Math.min(hi, Math.max(lo, v)) : d; };
   const oldGap = settings.pingGap, oldFrom = settings.pingFrom, oldTo = settings.pingTo;
-  settings.pingMax = num('#sPingMax', 0, 10, 2); settings.pingGap = num('#sPingGap', 1, 48, 3); settings.pingFrom = num('#sPingFrom', 0, 23, 9); settings.pingTo = num('#sPingTo', 0, 24, 23);
+  settings.snsMax = num('#sSnsMax', 0, 5, 1); settings.snsCmt = num('#sSnsCmt', 0, 5, 2); settings.pingMax = num('#sPingMax', 0, 10, 2); settings.pingGap = num('#sPingGap', 1, 48, 3); settings.pingFrom = num('#sPingFrom', 0, 23, 9); settings.pingTo = num('#sPingTo', 0, 24, 23);
   if (oldGap !== settings.pingGap || oldFrom !== settings.pingFrom || oldTo !== settings.pingTo) { characters.forEach(c => c.selfTalk && schedulePing(c)); saveChars(); }
   if (characters.some(c => c.selfTalk) && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   settings.followUp = $('#sFollow').checked; settings.followMax = Math.min(240, Math.max(1, +$('#sFollowMax').value || 30));
@@ -1850,6 +1926,7 @@ $('#sImportFile').onchange = async e => {
   me = (await DB.get('me')) || me;
   characters = (await DB.get('characters')) || [];
   groups = (await DB.get('groups')) || [];
+  snsPosts = (await DB.get('sns')) || []; updateSnsBadge();
   renderList(); setTimeout(checkFollowUps, 2000);
   if ((!settings.keys[settings.provider] && settings.provider !== 'ollama') || !settings.models[settings.provider]) setTimeout(() => { toast('먼저 ⚙️ 설정에서 API 키와 모델을 넣어주세요', 4000); }, 400);
 })();
@@ -2165,7 +2242,7 @@ ${recent}`;
     try { j = JSON.parse(m ? m[0] : '{}'); } catch { j = {}; }
     if (typeof j.summary === 'string' && j.summary.trim()) g.summary = j.summary.trim().slice(0, 700);
     const facts = (Array.isArray(j.facts) ? j.facts : []).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim());
-    if (facts.length) groupMembers(g).forEach(c => {
+    if (facts.length) groupMembers(g).filter(c => !c.autoOff?.mem).forEach(c => {
       const have = new Set((c.memories || []).map(x => x.text));
       c.memories = [...(c.memories || []), ...facts.filter(t => !have.has(t)).map(t => ({ id: uid(), text: t, ts: Date.now(), from: 'group' }))];
     });
@@ -2174,6 +2251,177 @@ ${recent}`;
     await saveGroups(); await saveChars();
     if (force) toast(`단톡방 정리 완료${facts.length ? ` · 새로 기억 ${facts.length}개` : ''}`);
   } catch (e) { console.warn('group memory', e); if (force) toast('⚠️ 정리하지 못했어요'); } finally { gMemRunning = false; }
+}
+
+/* ===== SNS ===== */
+let snsPosts = [], snsFilter = null, snsBusy = false;
+const saveSns = () => DB.set('sns', snsPosts.slice(-400));
+const snsHandle = c => c.snsId || (c.name || 'user').replace(/\s+/g, '').toLowerCase();
+const snsAvatarHTML = c => (c.snsAvatar || c.avatar) ? `<img src="${c.snsAvatar || c.avatar}">` : esc((c.name || '?').slice(0, 1));
+function fmtAgo(ts) { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)); if (m < 1) return '방금'; if (m < 60) return m + '분'; const h = Math.floor(m / 60); if (h < 24) return h + '시간'; const d = Math.floor(h / 24); if (d < 7) return d + '일'; const t = new Date(ts); return `${t.getMonth() + 1}/${t.getDate()}`; }
+function updateSnsBadge() { const n = snsPosts.filter(p => !p.seen && characters.some(c => c.id === p.cid)).length, el = $('#snsBadge'); if (!el) return; el.style.display = n ? 'grid' : 'none'; el.textContent = n > 99 ? '99+' : n; }
+function markSnsSeen() { let ch = false; snsPosts.forEach(p => { if (!p.seen) { p.seen = true; ch = true; } }); if (ch) { saveSns(); updateSnsBadge(); } }
+const ICON = {
+  heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.7 3.9 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.7 1.1-1.6 2.7-2.7 4.7-2.7 3.4 0 5.7 3.2 4.5 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/></svg>',
+  heartOn: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.7 3.9 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.7 1.1-1.6 2.7-2.7 4.7-2.7 3.4 0 5.7 3.2 4.5 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/></svg>',
+  cmt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.5 11.5a8.5 8.5 0 0 1-12.6 7.4L3.5 20l1.2-4.2A8.5 8.5 0 1 1 20.5 11.5z"/></svg>',
+  rp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>'
+};
+const postText = t => esc(t).replace(/(^|\s)(#[^\s#]+)/g, '$1<span class="tag">$2</span>');
+function renderSns() {
+  const feed = $('#snsFeed'), head = $('#snsHead'); if (!feed) return;
+  const list = snsPosts.filter(p => characters.some(c => c.id === p.cid) && (!snsFilter || p.cid === snsFilter)).sort((a, b) => b.ts - a.ts);
+  const fc = snsFilter && characters.find(c => c.id === snsFilter);
+  head.innerHTML = fc ? `<div class="sns-prof"><div class="row1"><div><div class="nm">${esc(fc.name)}</div><div class="hd">@${esc(snsHandle(fc))}</div></div><div class="pav">${snsAvatarHTML(fc)}</div></div>
+    <div class="meta">팔로워 ${fmtCount(fc.snsFollowers ?? 0)}명 · 게시글 ${list.length}개${fc.snsOn ? '' : ' · SNS 활동 꺼짐'}</div>
+    <div class="btns2"><button data-sact="back">전체 피드</button><button data-sact="chat">채팅하기</button>${fc.snsOn ? '<button data-sact="now">지금 글 올리기</button>' : ''}</div></div>` : '';
+  if (!list.length) { feed.innerHTML = `<div class="sns-empty">${fc ? '아직 올린 글이 없어요.' : '아직 게시글이 없어요.<br>캐릭터 편집 → 자동 기능 → <b>SNS 게시글 올리기</b>를 켜면<br>캐릭터들이 하루에 한 번쯤 글을 올려요.<br>오른쪽 위 ↻ 버튼으로 바로 받아볼 수도 있어요.'}</div>`; return; }
+  feed.innerHTML = list.map(p => { const c = characters.find(x => x.id === p.cid); return `
+    <div class="post" data-pid="${p.id}">
+      <div class="pav" data-cid="${c.id}">${snsAvatarHTML(c)}</div>
+      <div class="pbody">
+        <div class="phead"><span class="phandle" data-cid="${c.id}">${esc(snsHandle(c))}</span><span class="ptime">${fmtAgo(p.ts)}</span><button class="pmore" data-pdel="${p.id}">⋯</button></div>
+        <div class="ptext" data-pcmt="${p.id}">${postText(p.text)}</div>
+        <div class="pact">
+          <button data-plike="${p.id}" class="${p.liked ? 'liked' : ''}">${p.liked ? ICON.heartOn : ICON.heart}<span>${(p.likes || 0) + (p.liked ? 1 : 0)}</span></button>
+          <button data-pcmt="${p.id}">${ICON.cmt}<span>${visibleCmts(p).length || ''}</span></button><button class="dim">${ICON.rp}</button><button class="dim">${ICON.share}</button>
+        </div>
+      </div>
+    </div>`; }).join('');
+}
+$('#paneSns').addEventListener('click', async e => {
+  const t = e.target.closest('[data-plike],[data-pdel],[data-pcmt],[data-cid],[data-sact]'); if (!t) return;
+  if (t.dataset.pcmt) { openPost(t.dataset.pcmt); return; }
+  if (t.dataset.plike) { const p = snsPosts.find(x => x.id === t.dataset.plike); p.liked = !p.liked; await saveSns(); renderSns(); return; }
+  if (t.dataset.pdel) { if (await appConfirm('게시글을 삭제하시겠습니까?', '이 게시글이 피드에서 사라져요.', '삭제')) { snsPosts = snsPosts.filter(x => x.id !== t.dataset.pdel); await saveSns(); renderSns(); } return; }
+  if (t.dataset.cid) { snsFilter = t.dataset.cid; renderSns(); $('#paneSns').scrollTop = 0; return; }
+  const a = t.dataset.sact;
+  if (a === 'back') { snsFilter = null; renderSns(); }
+  else if (a === 'chat') { const c = characters.find(x => x.id === snsFilter); if (c) { c.hasRoom = true; openChat(c.id); } }
+  else if (a === 'now') { const c = characters.find(x => x.id === snsFilter); if (c) makePost(c, true); }
+});
+$('#btnSnsNow').onclick = () => {
+  const on = characters.filter(c => c.snsOn);
+  if (!on.length) return toast('SNS 게시글을 켠 캐릭터가 없어요 (캐릭터 편집 → 자동 기능)');
+  makePost(on[Math.floor(Math.random() * on.length)], true);
+};
+/* ----- 팔로워·좋아요 ----- */
+function fmtCount(n) { n = +n || 0; return n >= 10000 ? (Math.round(n / 1000) / 10).toString().replace(/\.0$/, '') + '만' : n.toLocaleString('ko-KR'); }
+function likesFor(c) { const f = c.snsFollowers ?? 500; return Math.max(1, Math.round(f * (0.01 + Math.random() * 0.06) + Math.random() * 3)); }
+/* ----- 댓글 ----- */
+const visibleCmts = p => (p.comments || []).filter(x => x.ts <= Date.now()).sort((a, b) => a.ts - b.ts);
+let openPostId = null, cmtBusy = false;
+function cmtAuthor(x) { if (x.who === 'me') return { name: me.name || '나', handle: me.snsId || (me.name || 'me'), av: me.avatar }; const c = characters.find(o => o.id === x.who); return c ? { name: c.name, handle: snsHandle(c), av: c.snsAvatar || c.avatar } : { name: '(알 수 없음)', handle: 'unknown', av: null }; }
+function renderPostModal() {
+  const p = snsPosts.find(x => x.id === openPostId); if (!p) return;
+  const c = characters.find(x => x.id === p.cid); if (!c) return;
+  $('#mpBody').innerHTML = `<div class="post"><div class="pav">${snsAvatarHTML(c)}</div><div class="pbody"><div class="phead"><span class="phandle">${esc(snsHandle(c))}</span><span class="ptime">${fmtAgo(p.ts)}</span></div><div class="ptext">${postText(p.text)}</div>
+    <div class="pact"><button data-mplike class="${p.liked ? 'liked' : ''}">${p.liked ? ICON.heartOn : ICON.heart}<span>${(p.likes || 0) + (p.liked ? 1 : 0)}</span></button><span style="font-size:13px;color:#999">답글 ${visibleCmts(p).length}개</span></div></div></div>`;
+  $('#mpCmts').innerHTML = visibleCmts(p).map(x => { const a = cmtAuthor(x); return `<div class="cmt ${x.who === 'me' ? 'me' : ''}"><div class="pav">${a.av ? `<img src="${a.av}">` : esc(a.name.slice(0, 1))}</div><div style="flex:1;min-width:0"><div class="chd"><b>${esc(a.handle)}</b><span>${fmtAgo(x.ts)}</span></div><div class="ctx">${esc(x.text)}</div></div></div>`; }).join('')
+    + (cmtBusy ? `<div class="cmt-typing">${esc(snsHandle(c))} 님이 답글을 쓰는 중…</div>` : '');
+}
+function openPost(pid) { openPostId = pid; renderPostModal(); openM('#mPost'); }
+$('#mpBody').addEventListener('click', async e => { if (!e.target.closest('[data-mplike]')) return; const p = snsPosts.find(x => x.id === openPostId); p.liked = !p.liked; await saveSns(); renderPostModal(); renderSns(); });
+function cleanCmt(r) {
+  r = (cleanThink ? cleanThink(r) : r).replace(STATUS_RE, '').replace(AWAY_RE, '').replace(/\[\[[^\]]*\]\]/g, '').replace(/^["'“”]+|["'“”]+$/g, '').replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').trim();
+  if (!settings.allowActions) r = stripActions(r) || r;
+  return r.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3).join('\n').replace(/^\s*@?[\w.가-힣]{1,20}\s*[:：]\s*/, '');
+}
+// 1) 내 댓글 → 글쓴이 캐릭터가 답글
+$('#mpSend').onclick = async () => {
+  const text = $('#mpInput').value.trim(); if (!text || cmtBusy) return;
+  const p = snsPosts.find(x => x.id === openPostId); if (!p) return; const c = characters.find(x => x.id === p.cid); if (!c) return;
+  p.comments = p.comments || []; p.comments.push({ id: uid(), who: 'me', text, ts: Date.now() });
+  $('#mpInput').value = ''; await saveSns(); cmtBusy = true; renderPostModal(); renderSns();
+  const pr = settings.provider;
+  if ((!settings.keys[pr] && pr !== 'ollama') || !settings.models[pr]) { cmtBusy = false; renderPostModal(); return toast('먼저 ⚙️ 설정에서 API 키와 모델을 넣어주세요'); }
+  try {
+    const thread = visibleCmts(p).map(x => `${cmtAuthor(x).handle}: ${x.text}`).join('\n');
+    const extra = `\n\n[지금 상황 — SNS 댓글]
+너는 네 SNS(@${snsHandle(c)})에 이 글을 올렸다:
+"${p.text}"
+지금까지 달린 댓글:
+${thread}
+방금 ${me.name || '상대'}(@${cmtAuthor({ who: 'me' }).handle})가 댓글을 달았다. 이 댓글에 답글을 단다.
+- 다른 사람들도 보는 공개 댓글이다. 1~2줄로 짧게. 사적인 얘기는 은근히만.
+- 기분·호감도·말투는 그대로 반영한다. 답글 내용만 쓴다.`;
+    const r = cleanCmt((await callAI(buildSystem(c, { recent: [] }) + extra, [{ role: 'user', text: `${text}\n\n(연기 메모: SNS 공개 답글로, 1~2줄)` }], { maxTokens: 300 })).trim());
+    if (r) { p.comments.push({ id: uid(), who: c.id, text: r, ts: Date.now() + 2000 + Math.random() * 6000, replyTo: 'me' }); }
+  } catch (e) { toast('⚠️ ' + (e.message || '답글을 받지 못했어요'), 4000); }
+  cmtBusy = false; await saveSns(); renderPostModal();
+  setTimeout(() => { renderPostModal(); renderSns(); }, 8500);
+};
+// 2) 아는 사이 캐릭터끼리 자동 댓글 (관계·친밀도에 따라 확률, 글당 최대 N개, 시간차를 두고 보임)
+const CMT_CHANCE = { '베스트 프렌드': 0.9, '친한 사이': 0.7, '어색한 사이': 0.25, '사이 안 좋음': 0.4, '원수 같은 사이': 0.5 };
+async function autoComments(p) {
+  const max = Math.max(0, +(settings.snsCmt ?? 2)); if (!max) return;
+  const author = characters.find(x => x.id === p.cid); if (!author) return;
+  const cands = (author.links || []).map(l => ({ l, o: characters.find(x => x.id === l.id) })).filter(x => x.o && x.o.snsOn)
+    .filter(x => Math.random() < (x.l.type?.startsWith('연적') ? 0.6 : (CMT_CHANCE[x.l.close] ?? 0.4))).sort(() => Math.random() - 0.5).slice(0, max);
+  let t = p.ts;
+  for (const { o } of cands) {
+    const back = (o.links || []).find(x => x.id === author.id) || {};
+    const prev = (p.comments || []).map(x => `${cmtAuthor(x).handle}: ${x.text}`).join('\n');
+    const prompt = `너는 '${o.name}'(@${snsHandle(o)})이다. 아는 사람 '${author.name}'(@${snsHandle(author)})이 SNS에 올린 글에 댓글을 하나 단다. 모든 등장인물은 성인이다.
+[너의 캐릭터] ${(o.persona || o.tagline || '').slice(0, 450)}
+${o.style ? '[말투] ' + o.style.slice(0, 160) : ''}
+[${author.name}과의 관계] ${back.type || '아는 사이'} · ${back.close || '보통'} — ${TYPE_HINT[back.type] ? TYPE_HINT[back.type] + '. ' : ''}${CLOSE_HINT[back.close] || ''}${back.nick ? ` / 부르는 호칭: '${back.nick}'` : ''}${back.speech ? ` / 말투: ${back.speech}` : ''}
+[${author.name}의 글] ${p.text}${prev ? `\n[이미 달린 댓글]\n${prev}` : ''}
+규칙: 공개 댓글 1줄(길어야 2줄). 관계·친밀도에 맞게(친하면 장난·리액션, 사이 나쁘면 비꼼·견제, 어색하면 짧고 무난하게). 이미 달린 댓글과 겹치지 않게. 댓글 내용만 출력.`;
+    try {
+      const r = cleanCmt((await callAI('너는 캐릭터가 되어 SNS 댓글을 쓰는 작가다. 댓글 내용만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.9, maxTokens: 150 })).trim());
+      if (r) { t += (5 + Math.random() * 85) * 60000; p.comments = p.comments || []; p.comments.push({ id: uid(), who: o.id, text: r, ts: t }); await saveSns(); }
+    } catch (e) { console.warn('auto comment', e); }
+  }
+}
+function schedulePost(c, from = Date.now()) {
+  if (!c.snsOn) { c.nextPost = null; return; }
+  const per = 24 / Math.max(1, +settings.snsMax || 1) * 3600000;
+  c.nextPost = fitPingWindow(from + per * (0.5 + Math.random()));
+}
+async function makePost(c, manual = false, at = Date.now()) {
+  if (snsBusy) { if (manual) toast('다른 글을 쓰는 중이에요'); return false; }
+  const p = settings.provider; if ((!settings.keys[p] && p !== 'ollama') || !settings.models[p]) { if (manual) toast('먼저 ⚙️ 설정에서 API 키와 모델을 넣어주세요'); return false; }
+  snsBusy = true; if (manual) toast(`${c.name}이(가) 글을 쓰는 중…`);
+  try {
+    const d = new Date(at), wd = '일월화수목금토'[d.getDay()], dt = c.detail || {};
+    const prev = snsPosts.filter(x => x.cid === c.id).slice(-4).map(x => '- ' + x.text.replace(/\n/g, ' / ')).join('\n');
+    const prompt = `너는 '${c.name}'(SNS 계정 @${snsHandle(c)})이다. 스레드(Threads)에 올릴 짧은 글을 하나 써라. 모든 등장인물은 성인이다.
+
+[캐릭터]
+${(c.persona || c.tagline || '').slice(0, 700)}
+${dt.hobby ? '취미·관심사: ' + dt.hobby + '\n' : ''}${dt.likes ? '좋아하는 것/싫어하는 것: ' + dt.likes + '\n' : ''}${dt.routine ? '일과: ' + dt.routine + '\n' : ''}${dt.habit ? '입버릇: ' + dt.habit + '\n' : ''}${c.style ? '말투: ' + c.style.slice(0, 200) + '\n' : ''}
+[지금] ${wd}요일 ${d.getHours()}시 / 기분: ${c.mood || '평온'}${c.scene?.text && Date.now() - (c.scene.ts || 0) < 6 * 3600000 ? ' / 상황: ' + c.scene.text : ''}
+[이번 글 화제] '${pickTopic()}' — 캐릭터와 지금 시간에 안 어울리면 다른 일상 소재로 바꿔도 된다.${prev ? `\n[최근에 올린 글 — 비슷하게 쓰지 말 것]\n${prev}` : ''}
+
+규칙:
+- 불특정 다수가 보는 공개 SNS 글이다. 특정 상대(사용자)에게 말 거는 메신저 말투가 아니다. 사용자와의 사적인 일은 직접 드러내지 않는다(티 나지 않게 은근히 암시하는 정도는 가능).
+- 1~4줄. 캐릭터 말투로 혼잣말·일상 기록·짧은 생각처럼. 해시태그는 0~3개(안 붙여도 됨). 이모지는 캐릭터에 맞게.
+- 회사·업무 얘기는 피한다. 행동 묘사(*...*)나 따옴표 없이 글 내용만 출력한다.`;
+    let r = (await callAI('너는 캐릭터가 되어 SNS 글을 쓰는 작가다. 글 내용만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.9, maxTokens: 300 })).trim();
+    r = (cleanThink ? cleanThink(r) : r).replace(STATUS_RE, '').replace(AWAY_RE, '').replace(/^["'“”]+|["'“”]+$/g, '').replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+    r = r.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 6).join('\n');
+    if (!r) { if (manual) toast('글을 받지 못했어요. 다시 눌러주세요'); return false; }
+    const lastTs = Math.max(0, ...snsPosts.map(x => x.ts));
+    snsPosts.push({ id: uid(), cid: c.id, text: r, ts: Math.min(Date.now(), Math.max(at, lastTs + 1000)), likes: likesFor(c), liked: false, comments: [], seen: currentTab === 'sns' && document.visibilityState === 'visible' });
+    await saveSns(); updateSnsBadge(); if (currentTab === 'sns') renderSns();
+    else if (document.visibilityState === 'visible') toast(`🧵 @${snsHandle(c)} 님이 새 글을 올렸어요`, 3000);
+    const np = snsPosts[snsPosts.length - 1]; setTimeout(() => autoComments(np).then(() => { if (currentTab === 'sns') renderSns(); }), 300);
+    return true;
+  } catch (e) { if (manual) toast('⚠️ ' + (e.message || '글을 받지 못했어요'), 4000); console.warn('sns', e); return false; }
+  finally { snsBusy = false; }
+}
+async function checkPosts(now = Date.now()) {
+  if (snsBusy) return;
+  const c = characters.find(x => x.snsOn && x.nextPost && x.nextPost <= now); if (!c) return;
+  const at = c.nextPost;
+  if (c.postDay !== dayKey(now)) { c.postDay = dayKey(now); c.postCount = 0; }
+  if (now - at > 18 * 3600000 || c.postCount >= Math.max(0, +settings.snsMax || 1)) { schedulePost(c, c.postCount >= (+settings.snsMax || 1) ? new Date(new Date().setHours(24, 0, 0, 0)).getTime() : now); await saveChars(); return; }
+  c.nextPost = null; await saveChars();
+  const ok = await makePost(c, false, at);
+  if (ok) c.postCount = (c.postCount || 0) + 1;
+  schedulePost(c); await saveChars();
 }
 
 /* ===== 캐릭터가 먼저 보내는 메시지 (볼일 끝난 뒤 연락 + 선톡) ===== */
@@ -2247,7 +2495,7 @@ async function checkFollowUps() {
   }
   // 2) 선톡 (켜 둔 캐릭터만)
   const pc = characters.find(x => x.selfTalk && x.nextPing && x.nextPing <= now && !(busy && currentId === x.id));
-  if (!pc) return;
+  if (!pc) return checkPosts(now);
   const at = pc.nextPing;
   const list = (currentId === pc.id && !curGroupId) ? messages : ((await DB.get('chat:' + pc.id)) || []);
   const last = [...list].reverse().find(m => m.role !== 'note');
@@ -2275,6 +2523,7 @@ async function checkFollowUps() {
   setTimeout(checkFollowUps, 1500); // 여러 명 밀려 있으면 이어서
 }
 setInterval(checkFollowUps, 15000);
+setInterval(() => { if (currentTab === 'sns' && document.visibilityState === 'visible') renderSns(); if ($('#mPost').classList.contains('show')) renderPostModal(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(checkFollowUps, 800); });
 
 /* ===== 안 읽은 메시지: 지금 이 대화방을 보고 있는지 ===== */
@@ -2287,7 +2536,7 @@ function isViewing(id) {
 let statusBusy = false;
 async function maybeUpdateStatus(c) {
   const today = dayKey(Date.now());
-  if (settings.autoStatus === false || statusBusy || c.statusDay === today) return;
+  if (settings.autoStatus === false || c.autoOff?.status || statusBusy || c.statusDay === today) return;
   const p = settings.provider; if ((!settings.keys[p] && p !== 'ollama') || !settings.models[p]) return;
   statusBusy = true;
   try {
@@ -2313,8 +2562,11 @@ function setTab(t) {
   document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   $('#paneFriends').style.display = t === 'friends' ? '' : 'none';
   $('#paneChats').style.display = t === 'chats' ? '' : 'none';
-  $('#tabTitle').textContent = t === 'friends' ? '친구' : '채팅';
+  $('#paneSns').style.display = t === 'sns' ? '' : 'none';
+  $('#tabTitle').textContent = t === 'friends' ? '친구' : t === 'chats' ? '채팅' : 'SNS';
   $('#btnAddChar').style.display = t === 'friends' ? '' : 'none';
+  $('#btnSnsNow').style.display = t === 'sns' ? '' : 'none';
+  if (t === 'sns') { snsFilter = null; renderSns(); markSnsSeen(); }
   $('#btnAddGroup').style.display = t === 'chats' ? '' : 'none';
 }
 document.querySelector('.tabbar').onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); };
