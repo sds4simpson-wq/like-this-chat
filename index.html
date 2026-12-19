@@ -322,6 +322,37 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
 #mPost .cmt-in{display:flex;gap:8px;margin-top:10px;align-items:flex-end}
 #mPost .cmt-in textarea{flex:1;min-height:40px;max-height:120px;resize:none;margin:0}
 #mPost .cmt-in #mpSend{flex:none;width:auto;padding:10px 16px}
+.fu-bar{display:none;align-items:center;gap:8px;margin:6px 10px 0;padding:7px 10px 7px 12px;background:rgba(255,255,255,.82);border-radius:12px;font-size:12.5px;color:#2b3440;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.fu-bar .fu-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fu-bar button{flex:none;font-size:12px;color:#8a94a0;padding:2px 4px}
+.ci-fu{font-size:11px;line-height:1}
+/* 헤더 칩: 콘셉트·기분을 한 줄에 나란히, 같은 높이로. 칸이 모자라면 둘 다 조금씩 줄고, 기분 이모지와 ♥숫자는 항상 보임 */
+#chName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-chips{display:flex;align-items:center;gap:4px;margin-top:3px;min-width:0;overflow:hidden}
+.ch-chips:empty{display:none}
+.ch-chips .concept-chip,.ch-chips .mood-chip{height:22px;line-height:22px;padding:0 8px;margin:0;font-size:12px;font-weight:600;border-radius:999px;box-sizing:border-box;background:rgba(255,255,255,.65);color:#191919;max-width:none;vertical-align:middle}
+.ch-chips .concept-chip{display:none;align-items:center;gap:3px;flex:0 1 auto;min-width:58px}
+.ch-chips .concept-chip.show{display:inline-flex}
+.ch-chips .concept-chip .cc-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-chips .concept-chip .cc-a{flex:none;font-size:10px;opacity:.7}
+.ch-line1{display:flex;align-items:center;gap:6px;min-width:0}
+.ch-line1 #chName{flex:0 1 auto;min-width:0}
+.ch-line1 .mood-chip{flex:none;gap:4px;height:22px;line-height:22px;padding:0 8px;margin:0;font-size:12px;border-radius:999px;box-sizing:border-box;background:rgba(255,255,255,.65)}
+.ch-chips .concept-chip{max-width:100%}
+@media (max-width:480px){
+  .ch-line1 .mood-chip .mc-m{display:none} /* 폰에서는 기분 칩을 이모지+♥숫자만 (단어는 이모지로 대신) */
+  .chat-head .icon-btn{width:30px}
+  .chat-head .icon-btn svg{width:21px;height:21px}
+  .chat-head .avatar{width:38px;height:38px}
+}
+/* 프로필 보기: 불투명 배경, 사진 크기·모서리 정리 */
+.profile-bg{background:#1c2027 !important}
+.profile-view{justify-content:center;gap:0;padding:24px 24px calc(28px + env(safe-area-inset-bottom))}
+.pv-photo{width:min(62vw,270px);border-radius:30%;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.pv-name{font-size:24px;margin-top:20px;text-align:center;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-status{max-width:86%;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pv-actions{margin-top:34px;gap:0;justify-content:space-around;max-width:360px}
+.pv-actions button{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px}
 </style>
 </head>
 <body>
@@ -353,13 +384,14 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
       <div class="chat-head">
         <button class="icon-btn back" id="btnBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
         <div class="avatar profile-open" id="chAvatar" style="cursor:pointer"></div>
-        <div class="ch-name"><div id="chName"></div><button class="concept-chip" id="btnConcept"></button><span class="mood-chip" id="moodChip"></span></div>
+        <div class="ch-name"><div class="ch-line1"><div id="chName"></div><span class="mood-chip" id="moodChip"></span></div><div class="ch-chips"><button class="concept-chip" id="btnConcept"></button></div></div>
         <button class="icon-btn" id="btnTts" title="음성 읽기" hidden style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></button>
         <button class="icon-btn pay-btn" id="btnPay" title="Like Pay">₩</button>
         <button class="icon-btn" id="btnSearch" title="대화 검색"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
         <button class="icon-btn" id="btnMemory" title="기억"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0-6 6c0 2.2 1.2 3.6 2 4.5.6.7 1 1.5 1 2.5v1h6v-1c0-1 .4-1.8 1-2.5.8-.9 2-2.3 2-4.5a6 6 0 0 0-6-6z"/><path d="M9 21h6"/></svg></button>
         <button class="icon-btn" id="btnEditChar" title="캐릭터 편집"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
       </div>
+      <div class="fu-bar" id="fuBar"><span>⏰</span><span class="fu-t" id="fuText"></span><button id="fuCancel">취소</button></div>
       <div class="msgs" id="msgs"></div>
       <div class="composer">
         <div class="attach-preview" id="attachPreview"></div>
@@ -1136,7 +1168,7 @@ function renderList() {
     </div>` : `
     <div class="char-item ${c.id === currentId ? 'active' : ''}" data-id="${c.id}">
       <div class="avatar">${avatarHTML(c)}</div>
-      <div class="ci-text"><div class="ci-name">${esc(c.name)}</div><div class="ci-last">${esc(c.lastText || c.tagline || '')}</div></div>
+      <div class="ci-text"><div class="ci-name">${esc(c.name)}${c.followUp ? ' <span class="ci-fu" title="먼저 연락 예정">⏰</span>' : ''}</div><div class="ci-last">${esc(c.lastText || c.tagline || '')}</div></div>
       <div class="ci-side"><div class="ci-time">${c.updatedAt && c.lastText ? fmtListTime(c.updatedAt) : ''}</div>${c.unread ? `<div class="badge">${c.unread > 99 ? '99+' : c.unread}</div>` : ''}</div>
     </div>`).join('') || `<div class="empty" style="padding:40px 16px;line-height:1.7">아직 대화가 없어요.<br>친구 탭에서 친구를 눌러 대화를 시작하세요.</div>`;
 }
@@ -1204,6 +1236,7 @@ function renderMsgs(scroll = true) {
 }
 
 function setGroupMode(on) {
+  if (on && $('#fuBar')) $('#fuBar').style.display = 'none';
   curGroupId = on || null;
   ['#btnPay', '#btnMemory', '#btnConcept', '#moodChip', '#btnAttach', '#btnSearch'].forEach(sel => { const el = $(sel); if (el) el.style.display = on ? 'none' : ''; });
   $('#btnEditChar').title = on ? '단톡방 관리' : '캐릭터 편집';
@@ -1218,7 +1251,7 @@ async function openChat(id) {
   if (!c.hasRoom) { c.hasRoom = true; saveChars(); }
   $('#emptyView').style.display = 'none'; $('#chatView').style.display = 'flex';
   $('#chName').textContent = c.name; $('#chAvatar').innerHTML = avatarHTML(c);
-  renderConceptChip(); renderMoodChip(); applyBg(c);
+  renderConceptChip(); renderMoodChip(); renderFuBar(); applyBg(c);
   if (c.unread) { c.unread = 0; saveChars(); }
   maybeUpdateStatus(c);
   $('#app').classList.add('in-chat');
@@ -1239,7 +1272,7 @@ async function send(regen = false, payMsg = null) {
     $('#input').value = ''; autoGrow(); pendingImage = null; renderAttach();
   }
   const chatMsgs = messages, chatId = c.id;
-  if (!regen) c.followUp = null; // 내가 먼저 말 걸면 대기 중인 '먼저 연락'은 취소
+  if (!regen) { c.followUp = null; renderFuBar(); } // 내가 먼저 말 걸면 대기 중인 '먼저 연락'은 취소
   // 읽음 처리: 0.6~2초 뒤 "1"이 사라지고, 그다음 입력 중(...) 표시
   readPending = true;
   const readTimer = new Promise(r => setTimeout(() => {
@@ -1319,6 +1352,7 @@ async function send(regen = false, payMsg = null) {
     if (lastSns) postFromChat(c, lastSns);
     else if (SNS_ASK_RE.test(lastU?.text || '') && /올렸|올릴게|올림|올려\s*놨|올려\s*둘게|업로드|게시했|올렸어|올렸지|ㅇㅋ|알겠|그래/.test(reply)) makePost(c, false, Date.now(), lastU.text);
     c.followUp = settings.followUp !== false && !c.autoOff?.follow && lastAway.min > 0 ? { at: Date.now() + Math.min(lastAway.min, settings.followMax || 30) * 60000, task: lastAway.task || '하던 일', min: lastAway.min } : null;
+    setTimeout(renderFuBar, 0);
     if (lastStatus.scene) c.scene = { text: lastStatus.scene, ts: Date.now() };
     if (settings.moodSystem !== false && (lastStatus.mood || lastStatus.delta)) {
       if (lastStatus.mood) c.mood = lastStatus.mood;
@@ -1814,6 +1848,16 @@ $('#cDelete').onclick = async () => {
 
 /* ---- 콘셉트 ---- */
 const MOOD_EMOJI = [[/화|짜증|분노|빡|열받|불쾌|언짢|정색|어이/, '😠'], [/취|알딸|만취|술/, '🥴'], [/아픔|아파|열|몸살|감기|두통/, '🤒'], [/졸|피곤|잠/, '😪'], [/숨|헐떡|지침/, '😮‍💨'], [/서운|슬픔|우울|상처|속상/, '😢'], [/설렘|좋|행복|기쁨|신남|두근/, '😊'], [/부끄|수줍/, '😳'], [/귀찮|시큰둥|무관심|냉/, '😑'], [/당황|놀람/, '😮']];
+function renderFuBar() {
+  const bar = $('#fuBar'); if (!bar) return;
+  const c = !curGroupId && cur(), fu = c?.followUp;
+  if (!fu) { bar.style.display = 'none'; return; }
+  const m = Math.max(0, Math.ceil((fu.at - Date.now()) / 60000));
+  $('#fuText').textContent = `${c.name} · ${fu.task || '하던 일'} 끝나면 먼저 연락 (${m <= 0 ? '곧' : m >= 60 ? `약 ${Math.floor(m / 60)}시간 ${m % 60 ? (m % 60) + '분 ' : ''}뒤` : `약 ${m}분 뒤`})`;
+  bar.style.display = 'flex';
+}
+$('#fuCancel').onclick = async () => { const c = cur(); if (!c?.followUp) return; c.followUp = null; await saveChars(); renderFuBar(); renderList(); toast('먼저 연락을 취소했어요'); };
+setInterval(renderFuBar, 30000);
 function renderMoodChip(delta) {
   const c = cur(), el = $('#moodChip'); if (!el) return;
   if (!c || settings.moodSystem === false || !settings.showMood) { el.style.display = 'none'; return; }
@@ -1825,7 +1869,7 @@ function renderMoodChip(delta) {
 function renderConceptChip() {
   const c = cur(), chip = $('#btnConcept'), k = activeConcept(c);
   chip.classList.toggle('show', !!(c?.concepts?.length));
-  chip.textContent = (k ? k.name : '기본') + ' ▾';
+  chip.innerHTML = `<span class="cc-t">${esc(k ? k.name : '기본')}</span><span class="cc-a">▾</span>`; chip.title = k ? k.name : '기본';
 }
 $('#btnConcept').onclick = () => {
   const c = cur();
@@ -2551,7 +2595,7 @@ async function checkFollowUps() {
   // 1) 볼일 끝난 뒤 연락
   const fc = settings.followUp !== false && characters.find(x => x.followUp && x.followUp.at <= now && !(busy && currentId === x.id));
   if (fc) {
-    const fu = fc.followUp; fc.followUp = null; await saveChars();
+    const fu = fc.followUp; fc.followUp = null; await saveChars(); renderFuBar(); renderList();
     if (now - fu.at <= 12 * 3600000) {
       followBusy = true;
       try {
