@@ -869,6 +869,17 @@ function takeAway(t) {
   const m = t.match(AWAY_RE);
   return { text: t.replace(AWAY_RE, '').trim(), min: m ? +m[1] : 0, task: m ? (m[2] || '').trim().slice(0, 30) : '' };
 }
+// 대화 마무리 감지: 내가 작별/나중에 연락하라고 하거나, 캐릭터가 '이따 연락할게'라고 한 데 내가 짧게 동의한 경우
+const CLOSE_RE = /((이따|이따가|나중에|담에|다음에|좀\s*있다|있다가|내일)\s*(가|에)?\s*(연락|톡|카톡|얘기|애기|봐|보자|하자|해)|잘\s*자|굿\s*밤|좋은\s*꿈|바이(?![가-힣])|빠이(?![가-힣])|ㅂㅂ|ㅃㅃ|들어가(세요|요)?[\s~!.ㅎㅋ^♡]*$|수고했|수고해|쉬어(요)?[\s~!.ㅎㅋ^♡]*$|이만\s*(갈|잘|끊)|끊을게|가\s*볼게|다녀와|갔다\s*와|일\s*봐|볼일\s*봐|씻고\s*와|밥\s*먹고\s*와|운전\s*조심)/;
+const LEAVE_RE = /(이따|나중에|좀\s*있다|있다가)\s*(가|에)?\s*(연락|톡|카톡)|가\s*봐야|가\s*볼게|들어갈게|씻고\s*올게|자러\s*갈|일하러|나가\s*봐야|끊을게|이만\s*가/;
+const OK_RE = /^\s*(응|웅|그래|그랭|ㅇㅇ|ㅇㅋ|오키|오케이|알겠어|알았어|넹|네|웅웅|그래그래|ㄱㄱ|그러자|당연하지)[\s~!.ㅎㅋ^♡]*$/;
+function isClosingTurn(msgs) {
+  const real = msgs.filter(m => m.role !== 'note');
+  const u = real[real.length - 1]; if (!u || u.role !== 'user' || u.pay) return false;
+  if (CLOSE_RE.test(u.text || '')) return true;
+  const prevBot = [...real].reverse().find(m => m.role === 'assistant');
+  return !!(prevBot && LEAVE_RE.test(prevBot.text || '') && OK_RE.test(u.text || ''));
+}
 const SNS_RE = /\[\[?\s*(?:모아|MOA|SNS|에스엔에스|스레드)\s*(?:글|게시)?\s*[:：]\s*([^\]]+?)\s*\]\]?/i;
 const SNS_ASK_RE = /(모아에|모아\s*에다|모아\s*피드|모아\s*계정|moa|sns|에스엔에스|스레드|인스타|피드)[^\n]{0,30}(올려|올리|업로드|게시|써\s*줘|남겨)/i; // 사용자가 SNS에 올려 달라고 함
 function takeSns(t) { const m = t.match(SNS_RE); return { text: t.replace(SNS_RE, '').trim(), post: m ? m[1].split(/\s*\/\s*/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, 400) : '' }; }
@@ -1251,7 +1262,9 @@ async function send(regen = false, payMsg = null) {
     const statusNew = me.statusMsg && c.seenMyStatus !== me.statusMsg && c.seenMyStatus !== undefined ? ` (참고: 상대가 최근 상태메시지를 "${me.statusMsg}"(으)로 바꿨다. 자연스러우면 한 번쯤 아는 척해도 된다.)` : '';
     const newestU = [...chatMsgs].reverse().find(m => m.role === 'user');
     const isCmd = !!newestU && !newestU.pay && isCmdText(newestU.text);
-    const nudge = isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
+    const closing = !isCmd && isClosingTurn(chatMsgs);
+    const nudge = closing ? `대화 마무리: 상대가 대화를 끝내거나 나중에 연락하자고 했다. 캐릭터답게 짧은 인사 한마디로 끝낸다. 새 질문·새 화제·되묻기·대화 이어가기 금지.${styleMemo}`
+      : isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
       : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
         + (SNS_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 모아(SNS)에 글을 올려 달라고 했다. 올릴 거면 반드시 맨 마지막 줄에 [[모아:올릴 글]]을 붙여야 실제로 올라간다. 이 줄 없이 올렸다고 말하지 말 것. 사진은 못 올리니 글로.)' : '')
         + (c.scene?.text && Date.now() - (c.scene.ts || 0) < 6 * 3600000 ? ` (지금 상황: ${c.scene.text} — 이미 일어난 일과 모순되게 말하지 말 것)` : '')
@@ -1264,8 +1277,13 @@ async function send(regen = false, payMsg = null) {
     const lastUser = [...messages].reverse().find(m => m.role === 'user')?.text || '';
     // 이번 답장의 말풍선 개수를 랜덤으로 (1개 35% · 2개 40% · 3개 25%)
     const roll = Math.random();
-    const target = roll < 0.35 ? 1 : roll < 0.75 ? 2 : 3;
-    const bubbleRule = isCmd ? CMD_RULE : settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '';
+    const target = closing ? 1 : roll < 0.35 ? 1 : roll < 0.75 ? 2 : 3;
+    const closeRule = closing ? `\n\n[대화 마무리 — 이번 답장에만 적용, 다른 지시보다 우선]
+상대가 대화를 마무리하려 하거나(작별 인사, 나중에 연락하자, 잘 자 등) 네가 '이따 연락할게'라고 한 데 상대가 동의했다.
+- 짧은 인사 한 말풍선으로 대화를 끝낸다. 예) "응 이따 연락할게~", "웅 잘 자 🌙", "고마워 이따 봐!"
+- 새 질문, 새 화제, 되묻기, "근데~"로 대화를 이어가는 것 모두 금지.
+- 네가 볼일을 보러 가는 거라면(이따 연락하기로 했다면) 맨 마지막 줄에 [[복귀:분|할일:짧은 설명]] 을 붙인다. 그러면 나중에 네가 먼저 연락하게 된다.` : '';
+    const bubbleRule = closeRule + (isCmd ? CMD_RULE : settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '');
     let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 }, lastSns = '';
     const gen = async (extra = '') => {
       streamText = '';
