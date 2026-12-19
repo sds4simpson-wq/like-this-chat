@@ -1641,7 +1641,10 @@ $('#cSample').onclick = async () => {
   setDetailFields(SAMPLE.detail);
 };
 $('#cAddConcept').onclick = () => { editConcepts.push({ id: uid(), name: '', setup: '', greeting: '' }); renderConceptEditor(); };
+let editFromChat = false;
 function openCharEditor(c) {
+  // 채팅방에서 연 편집이면 저장 후 채팅방으로, 친구 탭 등 목록에서 열었으면 목록으로 돌아감
+  editFromChat = !!(c && currentId === c.id && !curGroupId && $('#chatView').style.display !== 'none' && ($('#app').classList.contains('in-chat') || matchMedia('(min-width:760px)').matches));
   editing = c || null; editAvatar = c?.avatar || null; editSnsAvatar = c?.snsAvatar || null; showSnsAv();
   $('#cSnsId').value = c?.snsId || ''; $('#cSnsOn').checked = !!c?.snsOn; $('#cSnsFollowers').value = c?.snsFollowers ?? '';
   $('#mCharTitle').textContent = c ? '캐릭터 편집' : '새 캐릭터';
@@ -1746,7 +1749,9 @@ $('#cSave').onclick = async () => {
   else { id = uid(); characters.push({ id, ...data, memories: [], summary: '', summarizedUpTo: 0, updatedAt: Date.now() }); }
   { const sc = characters.find(x => x.id === id); if (!sc.selfTalk) sc.nextPing = null; else if (!sc.nextPing) schedulePing(sc); if (!sc.snsOn) sc.nextPost = null; else if (!sc.nextPost) schedulePost(sc); }
   syncLinks(characters.find(x => x.id === id), new Map(editLinks.map(l => [l.id, { nick: (l.tNick || '').trim(), speech: l.tSpeech || '', greet: (l.tGreet || '').trim() }])));
-  await saveChars(); closeM($('#cSave')); renderList(); openChat(id);
+  await saveChars(); closeM($('#cSave')); renderList();
+  if (!editing || editFromChat) openChat(id); // 새 캐릭터이거나 채팅방에서 편집했으면 채팅방
+  else { if (currentId === id && matchMedia('(min-width:760px)').matches) openChat(id); toast('저장했어요'); } // 목록에서 편집했으면 그 자리 유지
 };
 $('#cDelete').onclick = async () => {
   if (!editing || !(await appConfirm('캐릭터를 삭제하시겠습니까?', `'${editing.name}' 캐릭터와 대화 기록이 모두 지워져요. 되돌릴 수 없어요.`, '삭제'))) return;
