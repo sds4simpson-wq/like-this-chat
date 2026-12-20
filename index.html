@@ -1056,7 +1056,7 @@ function knownPeople(c) {
     const way = (nick, speech, greet, fallback) => [nick ? `호칭 '${nick}'` : fallback, speech ? `말투 ${speech}` : '', greet ? `인사 "${greet}" 식` : ''].filter(Boolean).join(' / ');
     return `- ${o.name}: ${l.type} · ${l.close} — ${TYPE_HINT[l.type] ? TYPE_HINT[l.type] + '. ' : ''}${CLOSE_HINT[l.close] || ''}
   너 → ${o.name}: ${way(l.nick, l.speech, l.greet, '호칭은 관계에 맞게')}
-  ${o.name} → 너: ${way(back.nick, back.speech, back.greet, '호칭은 관계에 맞게')}${desc ? `\n  어떤 사람인지: ${desc}` : ''}${o.statusMsg ? `\n  요즘 상태메시지: "${o.statusMsg}"` : ''}`;
+  ${o.name} → 너: ${way(back.nick, back.speech, back.greet, '호칭은 관계에 맞게')}${desc ? `\n  어떤 사람인지: ${desc}` : ''}${(o.statusMsg || o.tagline) ? `\n  지금 메신저 상태메시지: "${o.statusMsg || o.tagline}" (네 친구목록에서 보인다)` : ''}`;
   });
   return `[네가 아는 사람들 — 사용자도 아는 사이다]
 ${lines.join('\n')}
@@ -1179,6 +1179,7 @@ function buildSystem(c, opt = {}) {
   if (myPosts.length) parts.push(`[네가 최근 모아(@${snsHandle(c)})에 올린 글]\n${myPosts.map(p => `- ${fmtAgo(p.ts)} 전: ${p.text.replace(/\n/g, ' / ')}${p.liked ? ' (상대가 좋아요 누름)' : ''}${(p.comments || []).filter(x => x.who === 'me').slice(-1).map(x => ` (상대 댓글: "${x.text}")`).join('')}${visibleCmts(p).filter(x => x.who !== 'me' && x.who !== c.id).slice(-2).map(x => ` (${characters.find(o => o.id === x.who)?.name || '누군가'} 댓글: "${x.text}")`).join('')}`).join('\n')}\n- 상대가 모아(SNS) 얘기를 꺼내면 알고 있다. 네가 먼저 꺼내는 건 가끔만.`);
   if (c.banned) parts.push(`[금지 주제]\n${c.banned}\n이 주제는 먼저 꺼내지 않는다. 사용자가 꺼내면 캐릭터답게 자연스럽게 화제를 돌린다.`);
   if (c.examples) parts.push(`[대화 예시 — 말투 참고용]\n${c.examples}`);
+  if (c.statusMsg || c.tagline) parts.push(`[네 메신저 상태메시지]\n"${c.statusMsg || c.tagline}"\n- 네가 직접 걸어 둔 것이다. 상대가 물어보면 당연히 알고 있고, 왜 그렇게 써 뒀는지 캐릭터답게 답한다. 먼저 꺼낼 필요는 없다.`);
   if (me.name || me.about || me.statusMsg) parts.push(`[대화 상대(사용자)]\n${me.name ? '이름/호칭: ' + me.name + '\n' : ''}${me.about ? me.about + '\n' : ''}${me.statusMsg ? `현재 메신저 상태메시지: "${me.statusMsg}" (상대의 근황을 짐작하는 참고용. 매번 언급하지 않는다)` : ''}`.trim());
   const known = knownPeople(c);
   if (known) parts.push(known);
@@ -2172,7 +2173,7 @@ async function localDocValue(id) {
   let m = id.match(/^char(img)?_(.+)$/);
   if (m) { const c = characters.find(x => x.id === m[2]); if (!c) return undefined; const d = docsFor('characters', [c]); return d[id]; }
   if (id === 'settings') return docsFor('settings', settings).settings;
-  if (id === 'me') return me; if (id === 'groups') return groups; if (id === 'sns') return snsPosts;
+  if (id === 'me') return me; if (id === 'groups') return groups; if (id === 'sns') return snsPosts.slice(-400).concat(snsDel.slice(-300));
   m = id.match(/^(chat|group)_(.+)$/); if (m) return DB.get(m[1] + ':' + m[2]);
   return undefined;
 }
@@ -2183,7 +2184,14 @@ async function syncPush() {
     for (const id of [...Sync.dirty]) {
       const m = Sync.meta[id] || { t: Date.now() };
       if (m.del) await Sync.cloud.put(id, { del: true, t: m.t, dev: Sync.st.dev });
-      else { const v = await localDocValue(id); if (v === undefined) { Sync.dirty.delete(id); continue; } await Sync.cloud.put(id, { v: await seal(v), t: m.t, dev: Sync.st.dev }); }
+      else {
+        let v = await localDocValue(id); if (v === undefined) { Sync.dirty.delete(id); continue; }
+        if (id === 'sns') { // 올리기 전에 클라우드 쪽 모아와 합쳐서, 다른 기기 글을 덮어쓰지 않게
+          try { const cd = await Sync.cloud.get('sns'); if (cd && cd.v && !cd.del) { const mg = mergeSns(v, await unseal(cd.v)); const merged = mg.posts.slice(-400).concat(mg.del.slice(-300));
+            if (JSON.stringify(merged) !== JSON.stringify(v)) { snsPosts = mg.posts; snsDel = mg.del; await DB.setRaw('sns', merged); v = merged; Sync.meta.sns = { ...(Sync.meta.sns || {}), h: hashStr(JSON.stringify(merged)) }; try { if (currentTab === 'sns') renderSns(); updateSnsBadge(); } catch (e) {} } } } catch (e) { console.warn('sns merge before push', e); }
+        }
+        await Sync.cloud.put(id, { v: await seal(v), t: m.t, dev: Sync.st.dev });
+      }
       Sync.dirty.delete(id);
     }
     Sync.st.lastPush = Date.now(); Sync.save();
@@ -2202,6 +2210,17 @@ async function syncPull(full = false) {
     for (const d of docs) {
       maxTs = Math.max(maxTs, d.ts || 0);
       if (d.id === 'verify' || d.dev === Sync.st.dev && !full) continue;
+      if (d.id === 'sns' && !d.del) { // 모아는 어느 쪽이 최신이든 합친다
+        const remote = await unseal(d.v), mg = mergeSns(snsPosts.concat(snsDel), remote);
+        const merged = mg.posts.slice(-400).concat(mg.del.slice(-300)), h = hashStr(JSON.stringify(merged));
+        if (h !== Sync.meta.sns?.h) {
+          snsPosts = mg.posts; snsDel = mg.del; await DB.setRaw('sns', merged); applied++;
+          const same = h === hashStr(JSON.stringify(remote));
+          Sync.meta.sns = { t: same ? d.t : Math.max(Date.now(), (d.t || 0) + 1), h };
+          if (same) Sync.dirty.delete('sns'); else Sync.dirty.add('sns'); // 합친 결과에 내 글이 더 있으면 다시 올림
+        }
+        continue;
+      }
       const lm = Sync.meta[d.id];
       if (lm && (lm.t || 0) >= (d.t || 0)) continue; // 내 쪽이 같거나 더 최신
       Sync.dirty.delete(d.id);
@@ -2213,7 +2232,6 @@ async function syncPull(full = false) {
       if (d.id === 'settings') { if (val) { settings = { ...settings, ...val, keys: settings.keys, models: { ...DEFAULT_MODELS, ...(val.models || {}) } }; await DB.setRaw('settings', settings); } continue; }
       if (d.id === 'me') { if (val) { me = val; await DB.setRaw('me', me); } continue; }
       if (d.id === 'groups') { if (val) { groups = val; await DB.setRaw('groups', groups); } continue; }
-      if (d.id === 'sns') { if (val) { snsPosts = val; await DB.setRaw('sns', snsPosts); } continue; }
       if ((m = d.id.match(/^(chat|group)_(.+)$/))) {
         const k = m[1] + ':' + m[2];
         if (d.del) await DB.delRaw(k); else await DB.setRaw(k, val);
@@ -2235,6 +2253,7 @@ async function syncPull(full = false) {
       await DB.setRaw('characters', characters);
     }
     Sync.st.lastTs = maxTs; Sync.st.lastPull = Date.now(); Sync.save(); await DB.setRaw('_syncmeta', Sync.meta);
+    if (Sync.dirty.has('sns')) { clearTimeout(Sync.timer); Sync.timer = setTimeout(syncPush, 1500); }
     if (applied) { renderList(); try { renderFriends(); renderSns(); updateSnsBadge(); if (currentId && !curGroupId) { renderMoodChip(); renderConceptChip(); renderFuBar(); } } catch (e) {} }
   } catch (e) { console.warn('sync pull', e); Sync.err = /decrypt|operation/i.test(e.name + e.message) ? '암호화 비밀번호가 다른 기기와 달라요' : '받아오기 실패: ' + (e.message || e); }
   finally { Sync.pulling = false; setSyncStatus(); }
@@ -2379,7 +2398,7 @@ setInterval(() => { if (Sync.key && document.visibilityState === 'visible') sync
   me = (await DB.get('me')) || me;
   characters = (await DB.get('characters')) || [];
   groups = (await DB.get('groups')) || [];
-  snsPosts = (await DB.get('sns')) || []; updateSnsBadge();
+  { const raw = (await DB.get('sns')) || []; snsPosts = raw.filter(p => !p.del); snsDel = raw.filter(p => p.del); } updateSnsBadge();
   renderList(); setTimeout(checkFollowUps, 2000); setTimeout(syncBoot, 300);
   if ((!settings.keys[settings.provider] && settings.provider !== 'ollama') || !settings.models[settings.provider]) setTimeout(() => { toast('먼저 ⚙️ 설정에서 API 키와 모델을 넣어주세요', 4000); }, 400);
 })();
@@ -2736,8 +2755,22 @@ ${recent}`;
 /* 빈 응답이면 한 번 더 시도 */
 async function callAIRetry(sys, msgs, opts = {}) { try { return await callAI(sys, msgs, opts); } catch (e) { if (!e.empty) throw e; return await callAI(sys, msgs, { ...opts, maxTokens: Math.max(1500, (opts.maxTokens || 0) * 2) }); } }
 /* ===== SNS ===== */
-let snsPosts = [], snsFilter = null, snsBusy = false;
-const saveSns = () => DB.set('sns', snsPosts.slice(-400));
+let snsPosts = [], snsDel = [], snsFilter = null, snsBusy = false; // snsDel: 지운 글 기록(다른 기기에서 되살아나지 않게)
+const saveSns = () => DB.set('sns', snsPosts.slice(-400).concat(snsDel.slice(-300)));
+// 두 기기의 모아를 합침: 글·댓글은 id 기준으로 모두 남기고, 지운 글만 뺌
+function mergeSns(localArr, remoteArr) {
+  const all = [...(localArr || []), ...(remoteArr || [])];
+  const del = new Map(); all.filter(p => p.del).forEach(p => del.set(p.id, p));
+  const map = new Map();
+  for (const p of all) {
+    if (p.del || del.has(p.id)) continue;
+    const q = map.get(p.id);
+    if (!q) { map.set(p.id, { ...p, comments: [...(p.comments || [])] }); continue; }
+    const cm = new Map(); [...(q.comments || []), ...(p.comments || [])].forEach(x => cm.set(x.id, x));
+    map.set(p.id, { ...q, comments: [...cm.values()].sort((a, b) => a.ts - b.ts), liked: !!(q.liked || p.liked), seen: !!(q.seen || p.seen), likes: Math.max(q.likes || 0, p.likes || 0) });
+  }
+  return { posts: [...map.values()].sort((a, b) => a.ts - b.ts), del: [...del.values()] };
+}
 const snsHandle = c => c.snsId || (c.name || 'user').replace(/\s+/g, '').toLowerCase();
 const snsAvatarHTML = c => (c.snsAvatar || c.avatar) ? `<img src="${c.snsAvatar || c.avatar}">` : esc((c.name || '?').slice(0, 1));
 function fmtAgo(ts) { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)); if (m < 1) return '방금'; if (m < 60) return m + '분'; const h = Math.floor(m / 60); if (h < 24) return h + '시간'; const d = Math.floor(h / 24); if (d < 7) return d + '일'; const t = new Date(ts); return `${t.getMonth() + 1}/${t.getDate()}`; }
@@ -2780,7 +2813,7 @@ $('#paneSns').addEventListener('click', async e => {
   const t = e.target.closest('[data-plike],[data-pdel],[data-pcmt],[data-cid],[data-sact]'); if (!t) return;
   if (t.dataset.pcmt) { openPost(t.dataset.pcmt); return; }
   if (t.dataset.plike) { const p = snsPosts.find(x => x.id === t.dataset.plike); p.liked = !p.liked; await saveSns(); renderSns(); return; }
-  if (t.dataset.pdel) { if (await appConfirm('게시글을 삭제하시겠습니까?', '이 게시글이 피드에서 사라져요.', '삭제')) { snsPosts = snsPosts.filter(x => x.id !== t.dataset.pdel); await saveSns(); renderSns(); } return; }
+  if (t.dataset.pdel) { if (await appConfirm('게시글을 삭제하시겠습니까?', '이 게시글이 피드에서 사라져요.', '삭제')) { snsPosts = snsPosts.filter(x => x.id !== t.dataset.pdel); snsDel.push({ id: t.dataset.pdel, del: 1, ts: Date.now() }); await saveSns(); renderSns(); } return; }
   if (t.dataset.cid) { snsFilter = t.dataset.cid; renderSns(); $('#paneSns').scrollTop = 0; return; }
   const a = t.dataset.sact;
   if (a === 'compose') { $('#mcText').value = ''; openM('#mCompose'); setTimeout(() => $('#mcText').focus(), 100); return; }
