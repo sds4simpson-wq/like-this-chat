@@ -158,6 +158,8 @@ label{display:block;font-size:13px;color:var(--sub);margin:14px 0 6px}
 .divider{background:rgba(0,0,0,.12);color:#fff}
 .concept-chip{background:rgba(255,255,255,.6);color:#191919}
 .composer{background:#fff;border-top:0}
+html.kb .composer{padding-bottom:8px} /* 키보드가 열려 있으면 홈 바 여백(아이폰) 제거 */
+html.kb .tabbar{padding-bottom:0}
 .comp-row textarea{background:#fff;border:1px solid #e6e6e6;border-radius:10px}
 .send{background:#fee500;color:#191919;border-radius:10px}
 .btn.primary{background:#fee500;color:#191919}
@@ -174,6 +176,7 @@ input:focus,textarea:focus,select:focus{border-color:#f2d600}
 /* 키보드가 올라와도 제목줄·입력창 고정, 대화 영역만 줄어들게 */
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .app{height:var(--app-h,100dvh)}
+@supports (-webkit-touch-callout:none){.app{position:fixed;left:0;right:0;top:var(--app-top,0px)}} /* iOS: 보이는 영역에 정확히 맞춤 */
 .msgs{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .chat-head,.composer{flex:none}
 #chatView{min-height:0}
@@ -354,6 +357,7 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
 .pv-actions{margin-top:34px;gap:0;justify-content:space-around;max-width:360px}
 .pv-actions button{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px}
 #mSync,#mConfirm{z-index:70}
+.ci-pin{font-size:11px;margin-left:4px;opacity:.85}
 </style>
 </head>
 <body>
@@ -445,6 +449,7 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
   <div id="gmList" style="margin-top:6px;max-height:42vh;overflow:auto"></div>
   <div class="hint">단톡방에서는 캐릭터가 먼저 말을 걸지 않고, 내가 보낸 메시지에만 답해요. 이름을 부르면 그 사람만, 안 부르면 모두가 답해요(답하는 사람 수만큼 요청이 들어요).</div>
   <div class="btns">
+    <button class="btn" id="gmPin" style="display:none">📌 상단 고정</button>
     <button class="btn" id="gmMem" style="display:none">지금 기억 정리</button>
     <button class="btn danger" id="gmLeave" style="display:none">채팅방 나가기</button>
     <button class="btn" data-close>취소</button>
@@ -698,6 +703,7 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
 <div class="modal-bg" id="mCharMenu"><div class="modal msg-menu">
   <div id="cmTitle" style="text-align:center;font-weight:700;padding:10px 0 6px;color:var(--sub);font-size:14px"></div>
   <button class="menu-item" id="cmDup">복제해서 새 캐릭터 만들기</button>
+  <button class="menu-item" id="cmPin">채팅방 상단 고정</button>
   <button class="menu-item" id="cmFav">즐겨찾기 추가</button>
   <button class="menu-item" id="cmEdit">편집</button>
   <button class="menu-item" id="cmRestart">채팅 재시작</button>
@@ -1186,17 +1192,17 @@ function avatarHTML(c) { return c?.avatar ? `<img src="${c.avatar}" alt="">` : e
 function fmtText(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<em>$1</em>'); }
 
 function renderList() {
-  const list = [...characters.filter(c => c.lastText || c.hasRoom), ...groups.map(g => ({ ...g, isGroup: true }))].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const list = [...characters.filter(c => c.lastText || c.hasRoom || c.pinned), ...groups.map(g => ({ ...g, isGroup: true }))].sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
   setTimeout(() => { renderFriends(); updateTabBadge(); }, 0);
   $('#charList').innerHTML = list.map(c => c.isGroup ? `
     <div class="char-item ${c.id === curGroupId ? 'active' : ''}" data-gid="${c.id}">
       <div class="avatar" style="background:#fff">${groupAvatarHTML(c)}</div>
-      <div class="ci-text"><div class="ci-name">${esc(groupTitle(c))}<span class="ci-cnt">${groupMembers(c).length + 1}</span></div><div class="ci-last">${esc(c.lastText || '')}</div></div>
+      <div class="ci-text"><div class="ci-name">${esc(groupTitle(c))}<span class="ci-cnt">${groupMembers(c).length + 1}</span>${c.pinned ? '<span class="ci-pin" title="상단 고정">📌</span>' : ''}</div><div class="ci-last">${esc(c.lastText || '')}</div></div>
       <div class="ci-side"><div class="ci-time">${c.updatedAt && c.lastText ? fmtListTime(c.updatedAt) : ''}</div>${c.unread ? `<div class="badge">${c.unread > 99 ? '99+' : c.unread}</div>` : ''}</div>
     </div>` : `
     <div class="char-item ${c.id === currentId ? 'active' : ''}" data-id="${c.id}">
       <div class="avatar">${avatarHTML(c)}</div>
-      <div class="ci-text"><div class="ci-name">${esc(c.name)}${c.followUp ? ' <span class="ci-fu" title="먼저 연락 예정">⏰</span>' : ''}</div><div class="ci-last">${esc(c.lastText || c.tagline || '')}</div></div>
+      <div class="ci-text"><div class="ci-name">${esc(c.name)}${c.pinned ? '<span class="ci-pin" title="상단 고정">📌</span>' : ''}${c.followUp ? ' <span class="ci-fu" title="먼저 연락 예정">⏰</span>' : ''}</div><div class="ci-last">${esc(c.lastText || c.tagline || '')}</div></div>
       <div class="ci-side"><div class="ci-time">${c.updatedAt && c.lastText ? fmtListTime(c.updatedAt) : ''}</div>${c.unread ? `<div class="badge">${c.unread > 99 ? '99+' : c.unread}</div>` : ''}</div>
     </div>`).join('') || `<div class="empty" style="padding:40px 16px;line-height:1.7">아직 대화가 없어요.<br>친구 탭에서 친구를 눌러 대화를 시작하세요.</div>`;
 }
@@ -1539,7 +1545,7 @@ $('#charList').onclick = e => { if (charLongPressed) { charLongPressed = false; 
 /* 캐릭터 꾹 누르기(PC는 우클릭) → 복제·편집·삭제 */
 function openCharMenu(id) {
   const c = characters.find(x => x.id === id); if (!c) return;
-  charMenuId = id; $('#cmTitle').textContent = c.name; $('#cmFav').textContent = c.favorite ? '즐겨찾기 해제' : '즐겨찾기 추가';
+  charMenuId = id; $('#cmTitle').textContent = c.name; $('#cmFav').textContent = c.favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'; $('#cmPin').textContent = c.pinned ? '상단 고정 해제' : '채팅방 상단 고정';
   if (navigator.vibrate) navigator.vibrate(15);
   openM('#mCharMenu');
 }
@@ -1568,6 +1574,7 @@ $('#cmDup').onclick = async () => {
   openCharEditor(copy); toast('복제했어요. 이름이랑 설정을 바꿔서 저장하세요');
 };
 $('#cmFav').onclick = async () => { closeM($('#cmFav')); const c = characters.find(x => x.id === charMenuId); if (!c) return; c.favorite = !c.favorite; await saveChars(); renderList(); toast(c.favorite ? '즐겨찾는 친구에 추가했어요' : '즐겨찾기에서 뺐어요'); };
+$('#cmPin').onclick = async () => { closeM($('#cmPin')); const c = characters.find(x => x.id === charMenuId); if (!c) return; c.pinned = !c.pinned; if (c.pinned) c.hasRoom = true; await saveChars(); renderList(); toast(c.pinned ? '📌 채팅방을 맨 위에 고정했어요' : '상단 고정을 해제했어요'); };
 $('#cmRestart').onclick = () => { closeM($('#cmRestart')); restartChat(charMenuId); };
 $('#cmEdit').onclick = () => { closeM($('#cmEdit')); const c = characters.find(x => x.id === charMenuId); if (c) openCharEditor(c); };
 $('#cmDel').onclick = async () => {
@@ -2359,12 +2366,15 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   function fit() {
     const h = vv ? vv.height : window.innerHeight;
     document.documentElement.style.setProperty('--app-h', h + 'px');
+    document.documentElement.style.setProperty('--app-top', (vv ? Math.max(0, vv.offsetTop) : 0) + 'px');
     window.scrollTo(0, 0); // 페이지 전체가 밀려 올라가는 것 방지
     if (nearBottom) box.scrollTop = box.scrollHeight;
   }
   if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', () => window.scrollTo(0, 0)); }
   window.addEventListener('resize', fit);
-  document.getElementById('input').addEventListener('focus', () => { nearBottom = true; setTimeout(fit, 50); setTimeout(fit, 300); });
+  const inp = document.getElementById('input');
+  inp.addEventListener('focus', () => { document.documentElement.classList.add('kb'); nearBottom = true; setTimeout(fit, 50); setTimeout(fit, 300); });
+  inp.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== inp) { document.documentElement.classList.remove('kb'); fit(); } }, 120); });
   fit();
 })();
 
@@ -2467,6 +2477,7 @@ function openGroupEditor(gid) {
   $('#gmName').value = gmEditing?.name || '';
   $('#gmSave').textContent = gmEditing ? '저장' : '만들기';
   $('#gmLeave').style.display = gmEditing ? '' : 'none'; $('#gmMem').style.display = gmEditing ? '' : 'none';
+  $('#gmPin').style.display = gmEditing ? '' : 'none'; $('#gmPin').textContent = gmEditing?.pinned ? '📌 고정 해제' : '📌 상단 고정';
   renderGroupPicker(); openM('#mGroup');
 }
 function renderGroupPicker() {
@@ -2506,6 +2517,7 @@ $('#gmSave').onclick = async () => {
   closeM($('#gmSave'));
   if (curGroupId === g.id) { renderGroupHead(); renderMsgs(); renderList(); } else openGroup(g.id);
 };
+$('#gmPin').onclick = async () => { const g = gmEditing; if (!g) return; g.pinned = !g.pinned; await saveGroups(); renderList(); $('#gmPin').textContent = g.pinned ? '📌 고정 해제' : '📌 상단 고정'; toast(g.pinned ? '📌 단톡방을 맨 위에 고정했어요' : '상단 고정을 해제했어요'); };
 $('#gmMem').onclick = async () => {
   const g = gmEditing; if (!g) return; closeM($('#gmMem'));
   const list = curGroupId === g.id ? messages : ((await DB.get('group:' + g.id)) || []);
