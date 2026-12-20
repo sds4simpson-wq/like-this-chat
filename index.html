@@ -353,6 +353,7 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
 .pv-status{max-width:86%;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pv-actions{margin-top:34px;gap:0;justify-content:space-around;max-width:360px}
 .pv-actions button{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px}
+#mSync,#mConfirm{z-index:70}
 </style>
 </head>
 <body>
@@ -406,6 +407,26 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
     </div>
   </main>
 </div>
+
+<!-- 계정 동기화 -->
+<div class="modal-bg" id="mSync"><div class="modal">
+  <div id="syLogin">
+    <h2>☁️ 로그인</h2>
+    <div class="hint" style="margin-top:0">두 폰에서 같은 아이디로 로그인하면 캐릭터·대화·모아가 이어져요. API 키는 기기마다 따로 넣어요.</div>
+    <label>아이디</label><input id="syId" value="mayer" readonly style="opacity:.7">
+    <label>비밀번호</label><input id="syPw" type="password" placeholder="6자 이상" autocomplete="current-password">
+    <button class="btn primary" id="syEmailIn" style="width:100%;margin-top:10px">로그인</button>
+    <div class="hint">처음이면 이 비밀번호로 계정을 새로 만들어요.</div>
+  </div>
+  <div id="syPass" style="display:none">
+    <h2 id="syPassTitle">🔒 암호화 비밀번호</h2>
+    <div class="hint" id="syPassHint" style="margin-top:0"></div>
+    <input id="syPass1" type="password" placeholder="암호화 비밀번호" autocomplete="new-password" style="margin-top:8px">
+    <input id="syPass2" type="password" placeholder="한 번 더 입력" autocomplete="new-password" style="margin-top:6px">
+    <button class="btn primary" id="syPassOk" style="width:100%;margin-top:10px">확인</button>
+  </div>
+  <div class="btns"><button class="btn" data-close>닫기</button></div>
+</div></div>
 
 <!-- SNS 게시글 + 댓글 -->
 <div class="modal-bg" id="mPost"><div class="modal">
@@ -604,6 +625,9 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
   <div class="switch"><span>행동·표정 묘사 허용 (*웃으며* 같은 지문)</span><input type="checkbox" id="sActions"></div>
   <div class="switch"><span>생각 단계 끄기 (DeepSeek·Qwen 등, 켜두는 걸 추천: 빈 응답·토큰 낭비 방지)</span><input type="checkbox" id="sNoThink"></div>
   <label>답장 최대 대기 시간 (초)</label><input id="sTimeout" type="number" min="30" max="900" value="180">
+  <label>☁️ 계정 동기화 (기기 간 이어쓰기)</label>
+  <div id="syncStatus" class="hint" style="margin-top:0">로그인하지 않았어요. 로그인하면 다른 폰에서도 같은 캐릭터·대화를 이어서 쓸 수 있어요.</div>
+  <div style="display:flex;gap:8px;margin-top:6px"><button class="btn" id="syncLoginBtn">로그인</button><button class="btn" id="syncNowBtn" style="display:none">지금 동기화</button><button class="btn" id="syncOutBtn" style="display:none">로그아웃</button></div>
   <label>백업</label>
   <div style="display:flex;gap:8px"><button class="btn" id="sExport">내보내기(.json)</button><button class="btn" id="sImport">가져오기</button></div>
   <input type="file" id="sImportFile" accept="application/json" hidden>
@@ -703,12 +727,16 @@ const DB = (() => {
   const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => {
     const t = db.transaction('kv', mode); const s = t.objectStore('kv'); const out = fn(s);
     t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
-  return {
+  const api = {
     get: k => tx('readonly', s => s.get(k)),
-    set: (k, v) => tx('readwrite', s => s.put(v, k)),
-    del: k => tx('readwrite', s => s.delete(k)),
+    set: (k, v) => tx('readwrite', s => s.put(v, k)).then(r => { try { api.onChange?.(k); } catch (e) {} return r; }),
+    del: k => tx('readwrite', s => s.delete(k)).then(r => { try { api.onChange?.(k, true); } catch (e) {} return r; }),
     keys: () => tx('readonly', s => s.getAllKeys()),
+    setRaw: (k, v) => tx('readwrite', s => s.put(v, k)), // 동기화가 받아온 값 저장(변경 추적 안 함)
+    delRaw: k => tx('readwrite', s => s.delete(k)),
+    onChange: null,
   };
+  return api;
 })();
 
 /* ================= 상태 ================= */
@@ -1987,6 +2015,7 @@ $('#sLoadModels').onclick = async () => {
     toast('⚠️ 불러오기 실패: ' + e.message + (p === 'venice' ? ' (기본 모델 이름을 넣어뒀어요)' : ''), 6000);
   }
 };
+$('#mSettings') && document.addEventListener('click', e => { if (e.target.closest('[data-open-settings],#btnSettings')) setTimeout(setSyncStatus, 0); });
 $('#sSave').onclick = async () => {
   const p = $('#sProvider').value;
   settings.provider = p; settings.keys[p] = $('#sKey').value.trim(); settings.models[p] = $('#sModel').value.trim();
@@ -2022,6 +2051,281 @@ $('#sImportFile').onchange = async e => {
 };
 
 /* ================= 시작 ================= */
+/* ================= ☁️ 계정 동기화 (Firebase · 종단간 암호화) =================
+   - 로컬 키를 클라우드 문서로 나눠 저장: 캐릭터는 1명당 1문서(+사진은 따로), 대화방도 방마다 1문서
+   - 내용은 내 암호화 비밀번호로 AES-GCM 암호화 후 업로드 → 서버에는 암호문만 저장
+   - 문서마다 '마지막으로 고친 시각'으로 비교해 더 최신 쪽을 남김. API 키는 동기화하지 않음 */
+const FB_CONFIG = { apiKey: "AIzaSyCWNL2HmFzVfenVrzY0B112v1HzlUzJ6jA", authDomain: "cccchhhat.firebaseapp.com", projectId: "cccchhhat", storageBucket: "cccchhhat.firebasestorage.app", messagingSenderId: "52919206283", appId: "1:52919206283:web:8ac41da1ef9ceaf3d22f8e" };
+const FB_VER = '10.12.2';
+const Sync = {
+  st: JSON.parse(localStorage.getItem('lt_sync') || 'null') || { uid: null, email: '', lastTs: 0, dev: Math.random().toString(36).slice(2, 10), on: false },
+  key: null, meta: {}, dirty: new Set(), timer: null, busy: false, loaded: false, cloud: null, pulling: false,
+  save() { localStorage.setItem('lt_sync', JSON.stringify(this.st)); },
+};
+const IMG_FIELDS = ['avatar', 'snsAvatar', 'bg'];
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = buf => { let s = '', a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + s.length; }
+async function gz(bytes, inflate) {
+  if (typeof CompressionStream === 'undefined') return null;
+  const st = new Blob([bytes]).stream().pipeThrough(inflate ? new DecompressionStream('gzip') : new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+async function deriveKey(pass, uid) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('like-this:' + uid), iterations: 150000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function seal(obj) {
+  let bytes = enc.encode(JSON.stringify(obj)), z = 0;
+  const c = await gz(bytes); if (c && c.length < bytes.length) { bytes = c; z = 1; }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, Sync.key, bytes));
+  const out = new Uint8Array(13 + ct.length); out[0] = z; out.set(iv, 1); out.set(ct, 13);
+  return b64(out);
+}
+async function unseal(str) {
+  const a = unb64(str), z = a[0], iv = a.slice(1, 13);
+  let bytes = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, Sync.key, a.slice(13)));
+  if (z) bytes = await gz(bytes, true);
+  return JSON.parse(dec.decode(bytes));
+}
+const docIdOf = k => k.replace(/[:/]/g, '_');
+// 로컬 키 → 클라우드 문서 묶음 {docId: plainObject}
+function docsFor(key, val) {
+  if (key === 'characters') {
+    const out = { charIndex: (val || []).map(c => c.id) };
+    (val || []).forEach(c => { const rest = { ...c }, img = {}; IMG_FIELDS.forEach(f => { if (rest[f] !== undefined) { img[f] = rest[f]; delete rest[f]; } }); out['char_' + c.id] = rest; out['charimg_' + c.id] = img; });
+    return out;
+  }
+  if (key === 'settings') { const v = { ...(val || {}) }; delete v.keys; return { settings: v }; }
+  return { [docIdOf(key)]: val };
+}
+const SYNC_KEYS = k => k === 'characters' || k === 'me' || k === 'settings' || k === 'groups' || k === 'sns' || k.startsWith('chat:') || k.startsWith('group:');
+// 로컬이 바뀌면: 바뀐 문서만 표시해 두고 잠시 뒤 업로드
+async function syncNoteChange(key, deleted) {
+  if (!Sync.st.on || !Sync.key || Sync.pulling || !SYNC_KEYS(key)) return;
+  const now = Date.now();
+  if (deleted) { const id = docIdOf(key); Sync.meta[id] = { ...(Sync.meta[id] || {}), t: now, del: true }; Sync.dirty.add(id); }
+  else {
+    const val = key === 'characters' ? characters : key === 'settings' ? settings : await DB.get(key);
+    const docs = docsFor(key, val);
+    for (const [id, obj] of Object.entries(docs)) { const h = hashStr(JSON.stringify(obj)); if (Sync.meta[id]?.h !== h || Sync.meta[id]?.del) { Sync.meta[id] = { h, t: now }; Sync.dirty.add(id); } }
+    if (key === 'characters') { // 지운 캐릭터
+      const ids = new Set(docs.charIndex);
+      Object.keys(Sync.meta).forEach(id => { const m = id.match(/^char(?:img)?_(.+)$/); if (m && !ids.has(m[1]) && !Sync.meta[id].del) { Sync.meta[id] = { t: now, del: true }; Sync.dirty.add(id); } });
+    }
+  }
+  await DB.setRaw('_syncmeta', Sync.meta);
+  clearTimeout(Sync.timer); Sync.timer = setTimeout(syncPush, 3000);
+}
+DB.onChange = (k, del) => { syncNoteChange(k, del); };
+async function localDocValue(id) {
+  if (id === 'charIndex') return characters.map(c => c.id);
+  let m = id.match(/^char(img)?_(.+)$/);
+  if (m) { const c = characters.find(x => x.id === m[2]); if (!c) return undefined; const d = docsFor('characters', [c]); return d[id]; }
+  if (id === 'settings') return docsFor('settings', settings).settings;
+  if (id === 'me') return me; if (id === 'groups') return groups; if (id === 'sns') return snsPosts;
+  m = id.match(/^(chat|group)_(.+)$/); if (m) return DB.get(m[1] + ':' + m[2]);
+  return undefined;
+}
+async function syncPush() {
+  if (!Sync.st.on || !Sync.key || !Sync.cloud || Sync.busy || !Sync.dirty.size) return;
+  Sync.busy = true; setSyncStatus();
+  try {
+    for (const id of [...Sync.dirty]) {
+      const m = Sync.meta[id] || { t: Date.now() };
+      if (m.del) await Sync.cloud.put(id, { del: true, t: m.t, dev: Sync.st.dev });
+      else { const v = await localDocValue(id); if (v === undefined) { Sync.dirty.delete(id); continue; } await Sync.cloud.put(id, { v: await seal(v), t: m.t, dev: Sync.st.dev }); }
+      Sync.dirty.delete(id);
+    }
+    Sync.st.lastPush = Date.now(); Sync.save();
+  } catch (e) { console.warn('sync push', e); Sync.err = '업로드 실패: ' + (e.message || e); }
+  finally { Sync.busy = false; setSyncStatus(); await DB.setRaw('_syncmeta', Sync.meta); if (Sync.dirty.size) { clearTimeout(Sync.timer); Sync.timer = setTimeout(syncPush, 15000); } }
+}
+// 클라우드에서 바뀐 문서를 받아 로컬에 반영 (더 최신인 쪽을 남김)
+async function syncPull(full = false) {
+  if (!Sync.st.on || !Sync.key || !Sync.cloud || Sync.pulling) return 0;
+  Sync.pulling = true; setSyncStatus();
+  let applied = 0;
+  try {
+    const docs = await Sync.cloud.since(full ? 0 : Sync.st.lastTs || 0);
+    let maxTs = Sync.st.lastTs || 0;
+    const charParts = {};
+    for (const d of docs) {
+      maxTs = Math.max(maxTs, d.ts || 0);
+      if (d.id === 'verify' || d.dev === Sync.st.dev && !full) continue;
+      const lm = Sync.meta[d.id];
+      if (lm && (lm.t || 0) >= (d.t || 0)) continue; // 내 쪽이 같거나 더 최신
+      Sync.dirty.delete(d.id);
+      const val = d.del ? undefined : await unseal(d.v);
+      Sync.meta[d.id] = d.del ? { t: d.t, del: true } : { t: d.t, h: hashStr(JSON.stringify(val)) };
+      applied++;
+      let m;
+      if (d.id === 'charIndex' || (m = d.id.match(/^char(img)?_(.+)$/))) { charParts[d.id] = { val, del: d.del }; continue; }
+      if (d.id === 'settings') { if (val) { settings = { ...settings, ...val, keys: settings.keys, models: { ...DEFAULT_MODELS, ...(val.models || {}) } }; await DB.setRaw('settings', settings); } continue; }
+      if (d.id === 'me') { if (val) { me = val; await DB.setRaw('me', me); } continue; }
+      if (d.id === 'groups') { if (val) { groups = val; await DB.setRaw('groups', groups); } continue; }
+      if (d.id === 'sns') { if (val) { snsPosts = val; await DB.setRaw('sns', snsPosts); } continue; }
+      if ((m = d.id.match(/^(chat|group)_(.+)$/))) {
+        const k = m[1] + ':' + m[2];
+        if (d.del) await DB.delRaw(k); else await DB.setRaw(k, val);
+        if ((m[1] === 'chat' && currentId === m[2] && !curGroupId) || (m[1] === 'group' && curGroupId === m[2])) { if (!busy) { messages = val || []; renderMsgs(); } }
+      }
+    }
+    if (Object.keys(charParts).length) {
+      const map = new Map(characters.map(c => [c.id, { ...c }]));
+      for (const [id, p] of Object.entries(charParts)) {
+        const m = id.match(/^char(img)?_(.+)$/); if (!m) continue;
+        const cid = m[2]; if (p.del) { if (!m[1]) map.delete(cid); continue; }
+        const base = map.get(cid) || { id: cid, memories: [] };
+        if (m[1]) { IMG_FIELDS.forEach(f => delete base[f]); Object.assign(base, p.val); } else { const keep = {}; IMG_FIELDS.forEach(f => { if (base[f] !== undefined) keep[f] = base[f]; }); Object.keys(base).forEach(k => delete base[k]); Object.assign(base, p.val, keep); }
+        map.set(cid, base);
+      }
+      const base0 = charParts.charIndex?.val || characters.map(c => c.id);
+      const order = base0.concat([...map.keys()].filter(id => !base0.includes(id))); // 이 기기에만 있는 캐릭터도 유지
+      characters = order.map(id => map.get(id)).filter(Boolean);
+      await DB.setRaw('characters', characters);
+    }
+    Sync.st.lastTs = maxTs; Sync.st.lastPull = Date.now(); Sync.save(); await DB.setRaw('_syncmeta', Sync.meta);
+    if (applied) { renderList(); try { renderFriends(); renderSns(); updateSnsBadge(); if (currentId && !curGroupId) { renderMoodChip(); renderConceptChip(); renderFuBar(); } } catch (e) {} }
+  } catch (e) { console.warn('sync pull', e); Sync.err = /decrypt|operation/i.test(e.name + e.message) ? '암호화 비밀번호가 다른 기기와 달라요' : '받아오기 실패: ' + (e.message || e); }
+  finally { Sync.pulling = false; setSyncStatus(); }
+  return applied;
+}
+// 처음 연결: 이 기기 데이터 전부를 '바뀜'으로 표시
+async function syncMarkAll() {
+  const keys = (await DB.keys()).filter(k => typeof k === 'string' && SYNC_KEYS(k));
+  for (const k of keys) await syncNoteChange(k);
+}
+function setSyncStatus() {
+  const el = $('#syncStatus'); if (!el) return;
+  const on = Sync.st.on && Sync.st.uid;
+  $('#syncLoginBtn').style.display = on ? 'none' : ''; $('#syncNowBtn').style.display = on ? '' : 'none'; $('#syncOutBtn').style.display = on ? '' : 'none';
+  if (!on) { el.textContent = '로그인하지 않았어요. 로그인하면 다른 폰에서도 같은 캐릭터·대화를 이어서 쓸 수 있어요.'; return; }
+  if (!Sync.key) { el.textContent = `${Sync.st.email || '로그인됨'} · 🔒 암호화 비밀번호를 입력해야 동기화돼요`; return; }
+  const t = Math.max(Sync.st.lastPull || 0, Sync.st.lastPush || 0);
+  el.textContent = `${Sync.st.email || '로그인됨'} · ${Sync.busy || Sync.pulling ? '동기화 중…' : Sync.err ? '⚠️ ' + Sync.err : t ? '마지막 동기화 ' + new Date(t).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '연결됨'}${Sync.dirty.size ? ` · 올릴 것 ${Sync.dirty.size}개` : ''}`;
+}
+// Firebase SDK 로드 + 클라우드 어댑터 (로그인할 때만 불러옴)
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Firebase를 불러오지 못했어요 (인터넷 확인)')); document.head.appendChild(s); }); }
+async function fbInit() {
+  if (Sync.fb) return Sync.fb;
+  if (!window.firebase) for (const m of ['app', 'auth', 'firestore']) await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${m}-compat.js`);
+  const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FB_CONFIG);
+  const auth = firebase.auth(), fs = firebase.firestore();
+  Sync.fb = { auth, fs };
+  return Sync.fb;
+}
+function makeCloud(uid) {
+  const fs = Sync.fb.fs, col = fs.collection('users').doc(uid).collection('d');
+  const PART = 700000;
+  return {
+    async put(id, data) {
+      const ts = firebase.firestore.FieldValue.serverTimestamp();
+      if (data.v && data.v.length > PART) { // 1MB 문서 한도를 넘지 않게 나눠 저장
+        const n = Math.ceil(data.v.length / PART);
+        for (let i = 0; i < n; i++) await col.doc(`${id}__p${i}`).set({ d: data.v.slice(i * PART, (i + 1) * PART), part: true });
+        await col.doc(id).set({ parts: n, t: data.t, dev: data.dev, ts });
+      } else await col.doc(id).set({ ...data, ts });
+    },
+    async get(id) { const s = await col.doc(id).get(); return s.exists ? s.data() : null; },
+    async since(ms) {
+      const q = ms ? col.where('ts', '>', firebase.firestore.Timestamp.fromMillis(ms)) : col;
+      const snap = await q.get(); const out = [];
+      for (const d of snap.docs) {
+        const x = d.data(); if (x.part || d.id.includes('__p')) continue;
+        let v = x.v;
+        if (x.parts) { v = ''; for (let i = 0; i < x.parts; i++) { const p = await col.doc(`${d.id}__p${i}`).get(); v += p.data()?.d || ''; } }
+        out.push({ id: d.id, v, del: x.del, t: x.t || 0, dev: x.dev, ts: x.ts?.toMillis ? x.ts.toMillis() : 0 });
+      }
+      return out;
+    },
+  };
+}
+async function syncStart(user) {
+  Sync.st.uid = user.uid; Sync.st.email = (user.email || '').replace('@like-this.app', ''); Sync.st.on = true; Sync.save();
+  Sync.cloud = Sync.cloudFactory ? Sync.cloudFactory(user.uid) : makeCloud(user.uid);
+  Sync.meta = (await DB.get('_syncmeta')) || {};
+  Sync.key = (await DB.get('_synckey_' + user.uid)) || null;
+  setSyncStatus();
+  if (!Sync.key) return askPassphrase();
+  await syncPull(); await syncPush();
+}
+async function askPassphrase() {
+  const verify = await Sync.cloud.get('verify');
+  Sync.newPass = !verify; Sync.verify = verify;
+  $('#syLogin').style.display = 'none'; $('#syPass').style.display = '';
+  $('#syPass2').style.display = verify ? 'none' : '';
+  $('#syPassTitle').textContent = verify ? '🔒 암호화 비밀번호 입력' : '🔒 암호화 비밀번호 만들기';
+  $('#syPassHint').innerHTML = verify ? '다른 기기에서 만든 <b>암호화 비밀번호</b>를 입력해 주세요. (로그인 비밀번호와 별개예요)'
+    : '대화를 암호화해서 올리는 데 쓰는 비밀번호예요. 서버에는 암호문만 저장돼서 누구도 내용을 못 읽어요.<br><b>잊으면 아무도 복구할 수 없어요.</b> 다른 폰에서도 똑같이 입력해야 해요.';
+  $('#syPass1').value = ''; $('#syPass2').value = '';
+  openM('#mSync');
+}
+$('#syPassOk').onclick = async () => {
+  const p1 = $('#syPass1').value, p2 = $('#syPass2').value;
+  if (p1.length < 6) return toast('6자 이상으로 정해 주세요');
+  if (Sync.newPass && p1 !== p2) return toast('두 번 입력한 비밀번호가 달라요');
+  const btn = $('#syPassOk'); btn.disabled = true; btn.textContent = '확인 중…';
+  try {
+    const key = await deriveKey(p1, Sync.st.uid); Sync.key = key;
+    if (Sync.verify) {
+      try { const ok = await unseal(Sync.verify.v); if (ok !== 'like-this-ok') throw 0; } catch (e) { Sync.key = null; toast('⚠️ 암호화 비밀번호가 맞지 않아요'); return; }
+    } else await Sync.cloud.put('verify', { v: await seal('like-this-ok'), t: Date.now(), dev: Sync.st.dev });
+    await DB.setRaw('_synckey_' + Sync.st.uid, key);
+    $('#mSync').classList.remove('show');
+    const hasLocal = characters.length > 0;
+    if (Sync.verify) { // 클라우드에 이미 데이터가 있음
+      if (hasLocal && !(await appConfirm('클라우드 데이터를 받아올까요?', '다른 기기에서 올린 캐릭터·대화로 이 기기 내용을 맞춰요. 이 기기에만 있는 캐릭터는 남고, 같은 캐릭터·대화방은 클라우드 쪽으로 바뀌어요.', '받아오기'))) {
+        toast('이 기기 데이터를 클라우드에 올릴게요'); Sync.meta = {}; await syncMarkAll(); Object.values(Sync.meta).forEach(m => m.t = Date.now() + 1000); await syncPush(); await syncPull(true);
+      } else { Sync.meta = {}; Sync.st.lastTs = 0; Sync.save(); toast('클라우드에서 받아오는 중…'); await syncPull(true); await syncMarkAll(); await syncPush(); toast('받아왔어요 ☁️'); }
+    } else { toast('이 기기 데이터를 클라우드에 올리는 중…'); Sync.meta = {}; await syncMarkAll(); await syncPush(); toast('올렸어요 ☁️ 다른 폰에서 같은 계정으로 로그인해 주세요', 4000); }
+  } catch (e) { toast('⚠️ ' + (e.message || e), 4000); }
+  finally { btn.disabled = false; btn.textContent = '확인'; setSyncStatus(); }
+};
+async function syncAuthed(fn) {
+  try { const { auth } = await fbInit(); const r = await fn(auth); if (r?.user) await syncStart(r.user); }
+  catch (e) { const c = e.code || ''; toast('⚠️ ' + (c.includes('popup') ? '로그인 창이 막혔어요. 이메일 로그인을 써 주세요' : c.includes('wrong-password') || c.includes('invalid-credential') ? '이메일 또는 비밀번호가 맞지 않아요' : c.includes('email-already') ? '이미 가입된 이메일이에요. 로그인을 눌러 주세요' : c.includes('weak-password') ? '비밀번호를 6자 이상으로 해 주세요' : c.includes('unauthorized-domain') ? 'Firebase 승인된 도메인에 앱 주소를 추가해 주세요' : c.includes('operation-not-allowed') ? 'Firebase에서 이 로그인 방법을 켜 주세요' : (e.message || e)), 5000); }
+}
+$('#syncLoginBtn').onclick = () => { $('#syLogin').style.display = ''; $('#syPass').style.display = 'none'; openM('#mSync'); };
+const SYNC_ID = 'mayer', SYNC_EMAIL = SYNC_ID + '@like-this.app'; // 아이디 고정 (Firebase는 이메일 형식이 필요해서 내부적으로 변환)
+$('#syEmailIn').onclick = async () => {
+  const p = $('#syPw').value; if (p.length < 6) return toast('비밀번호는 6자 이상이에요 (Firebase 규칙)');
+  try {
+    const { auth } = await fbInit();
+    let r;
+    try { r = await auth.signInWithEmailAndPassword(SYNC_EMAIL, p); }
+    catch (e) {
+      const c = e.code || '';
+      if (!/user-not-found|invalid-credential|invalid-login/.test(c)) throw e;
+      if (!(await appConfirm('계정을 만들까요?', `'${SYNC_ID}' 계정이 아직 없거나 비밀번호가 틀렸어요. 처음 쓰시는 거면 이 비밀번호로 계정을 만들어요.`, '만들기'))) return;
+      try { r = await auth.createUserWithEmailAndPassword(SYNC_EMAIL, p); }
+      catch (e2) { if ((e2.code || '').includes('email-already')) return toast('⚠️ 비밀번호가 맞지 않아요', 4000); throw e2; }
+    }
+    $('#syPw').value = '';
+    if (r?.user) await syncStart(r.user);
+  } catch (e) { const c = e.code || ''; toast('⚠️ ' + (c.includes('weak-password') ? '비밀번호를 6자 이상으로 해 주세요' : c.includes('too-many-requests') ? '시도가 너무 많아요. 잠시 후 다시 해 주세요' : c.includes('operation-not-allowed') ? 'Firebase에서 이메일/비밀번호 로그인을 켜 주세요' : c.includes('network') ? '인터넷 연결을 확인해 주세요' : (e.message || e)), 5000); }
+};
+$('#syncNowBtn').onclick = async () => { if (!Sync.key) return askPassphrase(); Sync.err = ''; await syncPush(); const n = await syncPull(); toast(n ? `받아온 변경 ${n}개` : '최신 상태예요'); };
+$('#syncOutBtn').onclick = async () => {
+  if (!(await appConfirm('로그아웃 하시겠습니까?', '이 기기의 데이터는 그대로 남고, 동기화만 멈춰요.', '로그아웃'))) return;
+  await syncPush().catch(() => {});
+  try { (await fbInit()).auth.signOut(); } catch (e) {}
+  if (Sync.st.uid) await DB.delRaw('_synckey_' + Sync.st.uid);
+  Sync.key = null; Sync.cloud = null; Sync.st = { ...Sync.st, uid: null, email: '', on: false, lastTs: 0 }; Sync.save(); Sync.meta = {}; await DB.setRaw('_syncmeta', {}); setSyncStatus();
+};
+// 앱을 열 때·다시 볼 때·1분마다 받아오기, 화면을 벗어나면 바로 올리기
+async function syncBoot() {
+  if (!Sync.st.on || !Sync.st.uid) return setSyncStatus();
+  try {
+    await fbInit();
+    Sync.fb.auth.onAuthStateChanged(u => { if (u && u.uid === Sync.st.uid && !Sync.cloud) syncStart(u); });
+  } catch (e) { Sync.err = e.message; setSyncStatus(); }
+}
+document.addEventListener('visibilitychange', () => { if (!Sync.key) return; if (document.visibilityState === 'visible') syncPull(); else { clearTimeout(Sync.timer); syncPush(); } });
+setInterval(() => { if (Sync.key && document.visibilityState === 'visible') syncPull(); }, 60000);
+
 (async () => {
   settings = { ...settings, ...((await DB.get('settings')) || {}) };
   settings.models = { ...DEFAULT_MODELS, ...(settings.models || {}) }; settings.keys ||= {};
@@ -2029,7 +2333,7 @@ $('#sImportFile').onchange = async e => {
   characters = (await DB.get('characters')) || [];
   groups = (await DB.get('groups')) || [];
   snsPosts = (await DB.get('sns')) || []; updateSnsBadge();
-  renderList(); setTimeout(checkFollowUps, 2000);
+  renderList(); setTimeout(checkFollowUps, 2000); setTimeout(syncBoot, 300);
   if ((!settings.keys[settings.provider] && settings.provider !== 'ollama') || !settings.models[settings.provider]) setTimeout(() => { toast('먼저 ⚙️ 설정에서 API 키와 모델을 넣어주세요', 4000); }, 400);
 })();
 
