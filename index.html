@@ -11,6 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Like this!</title>
 <style>
+@font-face{font-family:"KakaoSmall";src:url("KakaoSmallSans-Regular.woff2") format("woff2");font-weight:100 500;font-display:swap}
+@font-face{font-family:"KakaoSmall";src:url("KakaoSmallSans-Bold.woff2") format("woff2");font-weight:600 900;font-display:swap}
+button,input,textarea,select{font-family:inherit}
+
 :root{
   --bg:#f5f6fa; --panel:#ffffff; --panel2:#f0f2f7; --line:#e4e7ee;
   --text:#1d2129; --sub:#7a8394; --accent:#ff6b6b; --accent2:#ff6b6b;
@@ -20,7 +24,7 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
-  font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px}
+  font-family:"KakaoSmall",-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input,textarea,select{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;outline:none}
 input:focus,textarea:focus,select:focus{border-color:var(--accent)}
@@ -362,7 +366,7 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
 /* ===== 입력창: 채팅 배경 위에 떠 있는 캡슐 (카톡 최신 스타일) ===== */
 .composer{background:transparent !important;border-top:0 !important;padding:6px 10px calc(8px + env(safe-area-inset-bottom))}
 html.kb .composer{padding-bottom:8px}
-.comp-row{align-items:center;gap:4px;background:rgba(255,255,255,.74);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.9);border-radius:26px;padding:5px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.comp-row{align-items:center;gap:4px;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.08));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.55);border-radius:26px;padding:5px;box-shadow:inset 0 1px 1px rgba(255,255,255,.6),inset 0 -1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.08)}
 .comp-row textarea,.comp-row textarea:focus{background:transparent !important;border:0 !important;box-shadow:none !important;outline:none;border-radius:0;min-height:38px;padding:9px 4px;font-size:16px;line-height:20px}
 .comp-row #btnAttach{width:38px;height:38px;border-radius:50%;background:#fff;color:#191919;box-shadow:0 1px 4px rgba(0,0,0,.14);flex:none}
 .comp-row #btnAttach svg{width:20px;height:20px}
@@ -370,7 +374,8 @@ html.kb .composer{padding-bottom:8px}
 .comp-row #btnMic svg{width:21px;height:21px}
 .comp-row .send{width:38px;height:38px;border-radius:50% !important;flex:none}
 .comp-row .send svg{width:18px;height:18px}
-.comp-row:focus-within{border-color:rgba(254,229,0,.9)}
+.comp-row:focus-within{border-color:rgba(255,255,255,.8)}
+.comp-row textarea::placeholder{color:rgba(0,0,0,.42)}
 </style>
 </head>
 <body>
