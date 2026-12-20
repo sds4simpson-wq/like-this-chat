@@ -290,8 +290,8 @@ details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin
 #paneSns{background:#fff}
 .sns-empty{padding:40px 24px;text-align:center;color:var(--sub);font-size:14px;line-height:1.6}
 .post{display:flex;gap:11px;padding:14px 16px 10px;border-bottom:1px solid #efefef}
-.post .pav{width:36px;height:36px;border-radius:50%;flex:none;overflow:hidden;background:#d9d9d9;display:grid;place-items:center;color:#fff;font-weight:700;cursor:pointer}
-.post .pav img{width:100%;height:100%;object-fit:cover}
+.post .pav,.moa-compose .pav{width:36px;height:36px;border-radius:50%;flex:none;overflow:hidden;background:#d9d9d9;display:grid;place-items:center;color:#fff;font-weight:700;cursor:pointer}
+.post .pav img,.moa-compose .pav img{width:100%;height:100%;object-fit:cover}
 .post .pbody{flex:1;min-width:0}
 .post .phead{display:flex;align-items:center;gap:6px}
 .post .phandle{font-weight:700;font-size:14.5px;color:#000;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -376,6 +376,16 @@ html.kb .composer{padding-bottom:8px}
 .comp-row .send svg{width:18px;height:18px}
 .comp-row:focus-within{border-color:rgba(255,255,255,.8)}
 .comp-row textarea::placeholder{color:rgba(0,0,0,.42)}
+.moa-compose{display:flex;gap:11px;align-items:center;padding:14px 16px;border-bottom:1px solid #efefef;cursor:pointer}
+.moa-compose .pav{flex:none}
+.moa-compose .mc-t{flex:1;color:#999;font-size:15px}
+.moa-compose .mc-b{flex:none;border:1px solid #ddd;border-radius:10px;padding:6px 14px;font-size:14px;font-weight:700;color:#191919}
+#mCompose textarea{min-height:120px;resize:none;font-size:16px}
+.cmt .ctx .rto{color:#3b82f6;margin-right:4px}
+.cmt.pick{background:#fff8d6;border-radius:10px}
+.reply-chip{display:none;align-items:center;gap:6px;font-size:13px;color:#555;margin-top:8px}
+.reply-chip.show{display:flex}
+.reply-chip button{color:#999;font-size:14px}
 </style>
 </head>
 <body>
@@ -454,8 +464,16 @@ html.kb .composer{padding-bottom:8px}
 <div class="modal-bg" id="mPost"><div class="modal">
   <div id="mpBody"></div>
   <div id="mpCmts"></div>
+  <div class="reply-chip" id="mpReplyChip"><span id="mpReplyTo"></span><button id="mpReplyX">✕</button></div>
   <div class="cmt-in"><textarea id="mpInput" rows="1" placeholder="답글 남기기…"></textarea><button class="btn primary" id="mpSend">게시</button></div>
   <div class="btns" style="margin-top:8px"><button class="btn" data-close>닫기</button></div>
+</div></div>
+
+<div class="modal-bg" id="mCompose"><div class="modal">
+  <h3>모아에 글쓰기</h3>
+  <textarea id="mcText" placeholder="무슨 생각을 하고 있나요?" maxlength="500"></textarea>
+  <div class="hint">올리면 모아 활동을 켠 캐릭터들이 하나둘 댓글을 달아요. (댓글 1개에 요청 1회)</div>
+  <div class="btns"><button class="btn" data-close>취소</button><button class="btn primary" id="mcPost">게시</button></div>
 </div></div>
 
 <!-- 단톡방 만들기 / 관리 -->
@@ -1153,6 +1171,8 @@ function buildSystem(c, opt = {}) {
 - 올려 달라는 내용이 사진이 필요한 거면 글로 바꿔서 올린다.
 - 네 모아에 실제로 올라가 있는 최근 글: ${(() => { const ps = snsPosts.filter(p => p.cid === c.id).slice(-3); return ps.length ? ps.map(p => `"${p.text.replace(/\n/g, ' / ').slice(0, 60)}"(${fmtAgo(p.ts)} 전)`).join(', ') : '없음'; })()}
 - 여기 없는 글은 아직 안 올린 것이다. 올렸냐고 물으면 이 목록대로 정직하게 답하고, 안 올렸으면 지금 [[모아:...]]로 올린다.`);
+  const uPosts = snsPosts.filter(p => p.cid === 'me' && Date.now() - p.ts < 3 * 86400000).slice(-2);
+  if (!opt.group && uPosts.length) parts.push(`[${me.name || '상대'}가 최근 모아에 올린 글]\n${uPosts.map(p => `- ${fmtAgo(p.ts)} 전: ${p.text.replace(/\n/g, ' / ')}${visibleCmts(p).filter(x => x.who === c.id).slice(-1).map(x => ` (네가 단 댓글: "${x.text}")`).join('')}${visibleCmts(p).filter(x => x.who !== 'me' && x.who !== c.id).slice(-2).map(x => ` (${characters.find(o => o.id === x.who)?.name || '누군가'} 댓글: "${x.text}")`).join('')}`).join('\n')}\n- 봤다면 알고 있다. 대화 흐름에 맞을 때만 가끔 꺼낸다.`);
   const myPosts = snsPosts.filter(p => p.cid === c.id && Date.now() - p.ts < 3 * 86400000).slice(-2);
   if (myPosts.length) parts.push(`[네가 최근 모아(@${snsHandle(c)})에 올린 글]\n${myPosts.map(p => `- ${fmtAgo(p.ts)} 전: ${p.text.replace(/\n/g, ' / ')}${p.liked ? ' (상대가 좋아요 누름)' : ''}${(p.comments || []).filter(x => x.who === 'me').slice(-1).map(x => ` (상대 댓글: "${x.text}")`).join('')}${visibleCmts(p).filter(x => x.who !== 'me' && x.who !== c.id).slice(-2).map(x => ` (${characters.find(o => o.id === x.who)?.name || '누군가'} 댓글: "${x.text}")`).join('')}`).join('\n')}\n- 상대가 모아(SNS) 얘기를 꺼내면 알고 있다. 네가 먼저 꺼내는 건 가끔만.`);
   if (c.banned) parts.push(`[금지 주제]\n${c.banned}\n이 주제는 먼저 꺼내지 않는다. 사용자가 꺼내면 캐릭터답게 자연스럽게 화제를 돌린다.`);
@@ -2381,14 +2401,32 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   const box = document.getElementById('msgs');
   let nearBottom = true;
   box.addEventListener('scroll', () => { nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80; }, { passive: true });
-  function fit() {
+  function apply() {
+    const de = document.documentElement;
     const h = vv ? vv.height : window.innerHeight;
-    document.documentElement.style.setProperty('--app-h', h + 'px');
-    document.documentElement.style.setProperty('--app-top', (vv ? Math.max(0, vv.offsetTop) : 0) + 'px');
+    const layoutH = de.clientHeight || window.innerHeight;
+    // 보이는 영역 위치: 화면 밖으로 밀려나지 않게 0 ~ (전체높이-보이는높이) 안으로 제한
+    let top = vv ? vv.offsetTop : 0;
+    top = Math.min(Math.max(0, top), Math.max(0, layoutH - h));
+    de.style.setProperty('--app-h', h + 'px');
+    de.style.setProperty('--app-top', top + 'px');
+  }
+  function fit() {
     window.scrollTo(0, 0); // 페이지 전체가 밀려 올라가는 것 방지
+    apply();
+    requestAnimationFrame(apply); // 스크롤 복원 뒤의 실제 위치로 한 번 더 맞춤
     if (nearBottom) box.scrollTop = box.scrollHeight;
   }
-  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', () => window.scrollTo(0, 0)); }
+  function refit() { fit(); [80, 250, 500, 900].forEach(t => setTimeout(fit, t)); }
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', () => { window.scrollTo(0, 0); apply(); }); }
+  // 앱을 나갔다 들어올 때 화면이 밀려 있는 문제: 나갈 때 키보드를 닫고, 돌아오면 다시 맞춤
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); document.documentElement.classList.remove('kb'); }
+    else refit();
+  });
+  window.addEventListener('pageshow', refit);
+  window.addEventListener('focus', refit);
+  window.addEventListener('orientationchange', refit);
   window.addEventListener('resize', fit);
   const inp = document.getElementById('input');
   inp.addEventListener('focus', () => { document.documentElement.classList.add('kb'); nearBottom = true; setTimeout(fit, 50); setTimeout(fit, 300); });
@@ -2697,7 +2735,7 @@ const saveSns = () => DB.set('sns', snsPosts.slice(-400));
 const snsHandle = c => c.snsId || (c.name || 'user').replace(/\s+/g, '').toLowerCase();
 const snsAvatarHTML = c => (c.snsAvatar || c.avatar) ? `<img src="${c.snsAvatar || c.avatar}">` : esc((c.name || '?').slice(0, 1));
 function fmtAgo(ts) { const m = Math.max(0, Math.floor((Date.now() - ts) / 60000)); if (m < 1) return '방금'; if (m < 60) return m + '분'; const h = Math.floor(m / 60); if (h < 24) return h + '시간'; const d = Math.floor(h / 24); if (d < 7) return d + '일'; const t = new Date(ts); return `${t.getMonth() + 1}/${t.getDate()}`; }
-function updateSnsBadge() { const n = snsPosts.filter(p => !p.seen && characters.some(c => c.id === p.cid)).length, el = $('#snsBadge'); if (!el) return; el.style.display = n ? 'grid' : 'none'; el.textContent = n > 99 ? '99+' : n; }
+function updateSnsBadge() { const n = snsPosts.filter(p => !p.seen && postAlive(p)).length, el = $('#snsBadge'); if (!el) return; el.style.display = n ? 'grid' : 'none'; el.textContent = n > 99 ? '99+' : n; }
 function markSnsSeen() { let ch = false; snsPosts.forEach(p => { if (!p.seen) { p.seen = true; ch = true; } }); if (ch) { saveSns(); updateSnsBadge(); } }
 const ICON = {
   heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.7 3.9 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.7 1.1-1.6 2.7-2.7 4.7-2.7 3.4 0 5.7 3.2 4.5 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/></svg>',
@@ -2707,19 +2745,23 @@ const ICON = {
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg>'
 };
 const postText = t => esc(t).replace(/(^|\s)(#[^\s#]+)/g, '$1<span class="tag">$2</span>');
+const meAvatarHTML = () => me.avatar ? `<img src="${me.avatar}">` : esc((me.name || '나').slice(0, 1));
+const meHandle = () => me.snsId || (me.name || 'me').replace(/\s+/g, '').toLowerCase();
+const postAlive = p => p.cid === 'me' || characters.some(c => c.id === p.cid);
 function renderSns() {
   const feed = $('#snsFeed'), head = $('#snsHead'); if (!feed) return;
-  const list = snsPosts.filter(p => characters.some(c => c.id === p.cid) && (!snsFilter || p.cid === snsFilter)).sort((a, b) => b.ts - a.ts);
+  const list = snsPosts.filter(p => postAlive(p) && (!snsFilter || p.cid === snsFilter)).sort((a, b) => b.ts - a.ts);
   const fc = snsFilter && characters.find(c => c.id === snsFilter);
   head.innerHTML = fc ? `<div class="sns-prof"><div class="row1"><div><div class="nm">${esc(fc.name)}</div><div class="hd">@${esc(snsHandle(fc))}</div></div><div class="pav">${snsAvatarHTML(fc)}</div></div>
     <div class="meta">팔로워 ${fmtCount(fc.snsFollowers ?? 0)}명 · 게시글 ${list.length}개${fc.snsOn ? '' : ' · 모아 활동 꺼짐'}</div>
     <div class="btns2"><button data-sact="back">전체 피드</button><button data-sact="chat">채팅하기</button>${fc.snsOn ? '<button data-sact="now">지금 글 올리기</button>' : ''}</div></div>` : '';
-  if (!list.length) { feed.innerHTML = `<div class="sns-empty">${fc ? '아직 올린 글이 없어요.' : '아직 게시글이 없어요.<br>캐릭터 편집 → 자동 기능 → <b>모아 활동</b>을 켜면<br>캐릭터들이 하루에 한 번쯤 글을 올려요.<br>오른쪽 위 ↻ 버튼으로 바로 받아볼 수도 있어요.'}</div>`; return; }
-  feed.innerHTML = list.map(p => { const c = characters.find(x => x.id === p.cid); return `
+  const compose = fc ? '' : `<div class="moa-compose" data-sact="compose"><div class="pav">${meAvatarHTML()}</div><div class="mc-t">새로운 소식이 있나요?</div><span class="mc-b">게시</span></div>`;
+  if (!list.length) { feed.innerHTML = compose + `<div class="sns-empty">${fc ? '아직 올린 글이 없어요.' : '아직 게시글이 없어요.<br>캐릭터 편집 → 자동 기능 → <b>모아 활동</b>을 켜면<br>캐릭터들이 하루에 한 번쯤 글을 올려요.<br>오른쪽 위 ↻ 버튼으로 바로 받아볼 수도 있어요.'}</div>`; return; }
+  feed.innerHTML = compose + list.map(p => { const mine = p.cid === 'me', c = mine ? null : characters.find(x => x.id === p.cid); return `
     <div class="post" data-pid="${p.id}">
-      <div class="pav" data-cid="${c.id}">${snsAvatarHTML(c)}</div>
+      <div class="pav" ${mine ? '' : `data-cid="${c.id}"`}>${mine ? meAvatarHTML() : snsAvatarHTML(c)}</div>
       <div class="pbody">
-        <div class="phead"><span class="phandle" data-cid="${c.id}">${esc(snsHandle(c))}</span><span class="ptime">${fmtAgo(p.ts)}</span><button class="pmore" data-pdel="${p.id}">⋯</button></div>
+        <div class="phead"><span class="phandle" ${mine ? '' : `data-cid="${c.id}"`}>${esc(mine ? meHandle() : snsHandle(c))}</span><span class="ptime">${fmtAgo(p.ts)}</span><button class="pmore" data-pdel="${p.id}">⋯</button></div>
         <div class="ptext" data-pcmt="${p.id}">${postText(p.text)}</div>
         <div class="pact">
           <button data-plike="${p.id}" class="${p.liked ? 'liked' : ''}">${p.liked ? ICON.heartOn : ICON.heart}<span>${(p.likes || 0) + (p.liked ? 1 : 0)}</span></button>
@@ -2735,6 +2777,7 @@ $('#paneSns').addEventListener('click', async e => {
   if (t.dataset.pdel) { if (await appConfirm('게시글을 삭제하시겠습니까?', '이 게시글이 피드에서 사라져요.', '삭제')) { snsPosts = snsPosts.filter(x => x.id !== t.dataset.pdel); await saveSns(); renderSns(); } return; }
   if (t.dataset.cid) { snsFilter = t.dataset.cid; renderSns(); $('#paneSns').scrollTop = 0; return; }
   const a = t.dataset.sact;
+  if (a === 'compose') { $('#mcText').value = ''; openM('#mCompose'); setTimeout(() => $('#mcText').focus(), 100); return; }
   if (a === 'back') { snsFilter = null; renderSns(); }
   else if (a === 'chat') { const c = characters.find(x => x.id === snsFilter); if (c) { c.hasRoom = true; openChat(c.id); } }
   else if (a === 'now') { const c = characters.find(x => x.id === snsFilter); if (c) makePost(c, true); }
@@ -2750,53 +2793,120 @@ function likesFor(c) { const f = c.snsFollowers ?? 500; return Math.max(1, Math.
 /* ----- 댓글 ----- */
 const visibleCmts = p => (p.comments || []).filter(x => x.ts <= Date.now()).sort((a, b) => a.ts - b.ts);
 let openPostId = null, cmtBusy = false;
-function cmtAuthor(x) { if (x.who === 'me') return { name: me.name || '나', handle: me.snsId || (me.name || 'me'), av: me.avatar }; const c = characters.find(o => o.id === x.who); return c ? { name: c.name, handle: snsHandle(c), av: c.snsAvatar || c.avatar } : { name: '(알 수 없음)', handle: 'unknown', av: null }; }
+let replyTo = null;
+function cmtAuthor(x) { if (x.who === 'me') return { name: me.name || '나', handle: meHandle(), av: me.avatar }; const c = characters.find(o => o.id === x.who); return c ? { name: c.name, handle: snsHandle(c), av: c.snsAvatar || c.avatar } : { name: '(알 수 없음)', handle: 'unknown', av: null }; }
 function renderPostModal() {
   const p = snsPosts.find(x => x.id === openPostId); if (!p) return;
-  const c = characters.find(x => x.id === p.cid); if (!c) return;
-  $('#mpBody').innerHTML = `<div class="post"><div class="pav">${snsAvatarHTML(c)}</div><div class="pbody"><div class="phead"><span class="phandle">${esc(snsHandle(c))}</span><span class="ptime">${fmtAgo(p.ts)}</span></div><div class="ptext">${postText(p.text)}</div>
+  const mine = p.cid === 'me', c = mine ? null : characters.find(x => x.id === p.cid); if (!mine && !c) return;
+  $('#mpBody').innerHTML = `<div class="post"><div class="pav">${mine ? meAvatarHTML() : snsAvatarHTML(c)}</div><div class="pbody"><div class="phead"><span class="phandle">${esc(mine ? meHandle() : snsHandle(c))}</span><span class="ptime">${fmtAgo(p.ts)}</span></div><div class="ptext">${postText(p.text)}</div>
     <div class="pact"><button data-mplike class="${p.liked ? 'liked' : ''}">${p.liked ? ICON.heartOn : ICON.heart}<span>${(p.likes || 0) + (p.liked ? 1 : 0)}</span></button><span style="font-size:13px;color:#999">답글 ${visibleCmts(p).length}개</span></div></div></div>`;
-  $('#mpCmts').innerHTML = visibleCmts(p).map(x => { const a = cmtAuthor(x); return `<div class="cmt ${x.who === 'me' ? 'me' : ''}"><div class="pav">${a.av ? `<img src="${a.av}">` : esc(a.name.slice(0, 1))}</div><div style="flex:1;min-width:0"><div class="chd"><b>${esc(a.handle)}</b><span>${fmtAgo(x.ts)}</span></div><div class="ctx">${esc(x.text)}</div></div></div>`; }).join('')
-    + (cmtBusy ? `<div class="cmt-typing">${esc(snsHandle(c))} 님이 답글을 쓰는 중…</div>` : '');
+  $('#mpCmts').innerHTML = visibleCmts(p).map(x => { const a = cmtAuthor(x), rt = x.replyTo && x.replyTo !== p.cid ? cmtAuthor({ who: x.replyTo }).handle : ''; return `<div class="cmt ${x.who === 'me' ? 'me' : ''} ${replyTo && x.who === replyTo ? 'pick' : ''}" ${x.who !== 'me' ? `data-rto="${x.who}"` : ''}><div class="pav">${a.av ? `<img src="${a.av}">` : esc(a.name.slice(0, 1))}</div><div style="flex:1;min-width:0"><div class="chd"><b>${esc(a.handle)}</b><span>${fmtAgo(x.ts)}</span></div><div class="ctx">${rt ? `<span class="rto">@${esc(rt)}</span>` : ''}${esc(x.text)}</div></div></div>`; }).join('')
+    + (cmtBusy ? `<div class="cmt-typing">${esc(cmtBusy)} 님이 답글을 쓰는 중…</div>` : '');
+  const chip = $('#mpReplyChip'); chip.classList.toggle('show', !!replyTo);
+  if (replyTo) $('#mpReplyTo').textContent = `@${cmtAuthor({ who: replyTo }).handle} 님에게 답글`;
+  $('#mpInput').placeholder = mine && !replyTo ? '댓글을 눌러 답글 달 사람을 고르세요…' : '답글 남기기…';
 }
-function openPost(pid) { openPostId = pid; renderPostModal(); openM('#mPost'); }
+$('#mpCmts').addEventListener('click', e => { const t = e.target.closest('[data-rto]'); if (!t || !characters.some(c => c.id === t.dataset.rto)) return; replyTo = replyTo === t.dataset.rto ? null : t.dataset.rto; renderPostModal(); });
+$('#mpReplyX').onclick = () => { replyTo = null; renderPostModal(); };
+function openPost(pid) {
+  openPostId = pid; const p = snsPosts.find(x => x.id === pid);
+  // 내 글이면 마지막으로 댓글 단 캐릭터에게 바로 답글 달 수 있게
+  replyTo = p?.cid === 'me' ? ([...visibleCmts(p)].reverse().find(x => characters.some(c => c.id === x.who))?.who || null) : null;
+  renderPostModal(); openM('#mPost');
+}
 $('#mpBody').addEventListener('click', async e => { if (!e.target.closest('[data-mplike]')) return; const p = snsPosts.find(x => x.id === openPostId); p.liked = !p.liked; await saveSns(); renderPostModal(); renderSns(); });
 function cleanCmt(r) {
   r = (cleanThink ? cleanThink(r) : r).replace(STATUS_RE, '').replace(AWAY_RE, '').replace(/\[\[[^\]]*\]\]/g, '').replace(/^["'“”]+|["'“”]+$/g, '').replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').trim();
   if (!settings.allowActions) r = stripActions(r) || r;
   return r.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3).join('\n').replace(/^\s*@?[\w.가-힣]{1,20}\s*[:：]\s*/, '');
 }
-// 1) 내 댓글 → 글쓴이 캐릭터가 답글
-$('#mpSend').onclick = async () => {
-  const text = $('#mpInput').value.trim(); if (!text || cmtBusy) return;
-  const p = snsPosts.find(x => x.id === openPostId); if (!p) return; const c = characters.find(x => x.id === p.cid); if (!c) return;
-  p.comments = p.comments || []; p.comments.push({ id: uid(), who: 'me', text, ts: Date.now() });
-  $('#mpInput').value = ''; await saveSns(); cmtBusy = true; renderPostModal(); renderSns();
-  const pr = settings.provider;
-  if ((!settings.keys[pr] && pr !== 'ollama') || !settings.models[pr]) { cmtBusy = false; renderPostModal(); return toast('먼저 ⚙️ 설정에서 API 키와 모델을 넣어주세요'); }
-  try {
-    const thread = visibleCmts(p).map(x => `${cmtAuthor(x).handle}: ${x.text}`).join('\n');
-    const extra = `\n\n[지금 상황 — 모아(SNS) 댓글]
-너는 네 모아(@${snsHandle(c)})에 이 글을 올렸다:
+// 1) 내 댓글 → 고른 사람(없으면 글쓴이)이 답글. 연적이 글쓴이면 다른 연적이 끼어들기도 함
+function relOf(a, bId) { return (a.links || []).find(x => x.id === bId) || null; }
+const isRival = (a, bId) => !!relOf(a, bId)?.type?.startsWith('연적');
+const RIVAL_CMT = `[연적 사이 — 기싸움 모드] 너와 이 사람은 사용자(${'${ME}'})를 사이에 둔 연적이다. 무난한 칭찬·덕담·평범한 리액션은 금지. 겉으론 웃는 척하지만 뼈 있는 말을 한다: 사용자와의 일·추억을 은근히 과시하기, 상대 글이나 말을 살짝 깎거나 비꼬기, "ㅎㅎ"·"^^"·이모지로 포장한 견제, 존댓말이면 과하게 공손한 비꼼. 노골적인 욕설·인신공격은 하지 않는다(보는 눈이 있는 공개 댓글이니까 더 교묘하게).`;
+const rivalRule = () => RIVAL_CMT.replace('${ME}', me.name || '사용자');
+async function charReplyCmt(c, p, target, text) {
+  const mine = p.cid === 'me', author = mine ? null : characters.find(x => x.id === p.cid);
+  const thread = visibleCmts(p).map(x => `${cmtAuthor(x).handle}: ${x.text}`).join('\n');
+  const rivalsHere = [...new Set(visibleCmts(p).map(x => x.who).concat(p.cid))].filter(id => id !== c.id && isRival(c, id)).map(id => characters.find(o => o.id === id)?.name).filter(Boolean);
+  const extra = `\n\n[지금 상황 — 모아(SNS) 댓글]
+${mine ? `${me.name || '상대'}(@${meHandle()})가 모아에 이 글을 올렸다:` : author.id === c.id ? `너는 네 모아(@${snsHandle(c)})에 이 글을 올렸다:` : `${author.name}(@${snsHandle(author)})이 모아에 이 글을 올렸다:`}
 "${p.text}"
 지금까지 달린 댓글:
 ${thread}
-방금 ${me.name || '상대'}(@${cmtAuthor({ who: 'me' }).handle})가 댓글을 달았다. 이 댓글에 답글을 단다.
+방금 ${target === 'me' ? `${me.name || '상대'}가` : `${cmtAuthor({ who: target }).handle}가`} 댓글을 달았다. 여기에 답글을 단다.
 - 다른 사람들도 보는 공개 댓글이다. 1~2줄로 짧게. 사적인 얘기는 은근히만.
-- 기분·호감도·말투는 그대로 반영한다. 답글 내용만 쓴다.`;
-    const r = cleanCmt((await callAIRetry(buildSystem(c, { recent: [] }) + extra, [{ role: 'user', text: `${text}\n\n(연기 메모: 모아 공개 답글로, 1~2줄)` }], { maxTokens: 800 })).trim());
-    if (r) { p.comments.push({ id: uid(), who: c.id, text: r, ts: Date.now() + 2000 + Math.random() * 6000, replyTo: 'me' }); }
+- 기분·호감도·말투는 그대로 반영한다. 답글 내용만 쓴다.${rivalsHere.length ? `\n- 이 댓글창에는 연적 ${rivalsHere.join(', ')}도 있다. ${rivalRule()}` : ''}`;
+  const r = cleanCmt((await callAIRetry(buildSystem(c, { recent: [] }) + extra, [{ role: 'user', text: `${text}\n\n(연기 메모: 모아 공개 답글로, 1~2줄)` }], { maxTokens: 800 })).trim());
+  return r;
+}
+$('#mpSend').onclick = async () => {
+  const text = $('#mpInput').value.trim(); if (!text || cmtBusy) return;
+  const p = snsPosts.find(x => x.id === openPostId); if (!p) return;
+  const mine = p.cid === 'me';
+  const who = replyTo && characters.some(c => c.id === replyTo) ? replyTo : (mine ? null : p.cid);
+  p.comments = p.comments || []; p.comments.push({ id: uid(), who: 'me', text, ts: Date.now(), ...(who && who !== p.cid ? { replyTo: who } : {}) });
+  $('#mpInput').value = ''; await saveSns(); renderSns();
+  const c = who && characters.find(x => x.id === who);
+  if (!c) { renderPostModal(); return; }
+  const pr = settings.provider;
+  if ((!settings.keys[pr] && pr !== 'ollama') || !settings.models[pr]) { renderPostModal(); return toast('먼저 ⚙️ 설정에서 API 키와 모델을 넣어주세요'); }
+  cmtBusy = snsHandle(c); renderPostModal();
+  try {
+    const r = await charReplyCmt(c, p, 'me', text);
+    if (r) p.comments.push({ id: uid(), who: c.id, text: r, ts: Date.now() + 2000 + Math.random() * 6000, replyTo: 'me' });
   } catch (e) { toast('⚠️ ' + (e.message || '답글을 받지 못했어요'), 4000); }
   cmtBusy = false; await saveSns(); renderPostModal();
   setTimeout(() => { renderPostModal(); renderSns(); }, 8500);
+  // 연적이 끼어들기: 내가 c의 글/댓글에 반응하면 c의 연적이 가끔 한마디
+  const rival = characters.find(o => o.snsOn && o.id !== c.id && isRival(o, c.id) && !visibleCmts(p).slice(-3).some(x => x.who === o.id));
+  if (rival && Math.random() < 0.5) setTimeout(async () => {
+    try { const r2 = await charReplyCmt(rival, p, c.id, visibleCmts(p).filter(x => x.who === c.id).slice(-1)[0]?.text || text);
+      if (r2) { p.comments.push({ id: uid(), who: rival.id, text: r2, ts: Date.now() + (3 + Math.random() * 20) * 60000, replyTo: c.id }); await saveSns(); }
+    } catch (e) { console.warn('rival cut-in', e); }
+  }, 1500);
 };
+// 내 글 올리기 → 캐릭터들이 시간차로 댓글
+$('#mcPost').onclick = async () => {
+  const text = $('#mcText').value.trim(); if (!text) return toast('내용을 써 주세요');
+  const lastTs = Math.max(0, ...snsPosts.map(x => x.ts));
+  const p = { id: uid(), cid: 'me', text, ts: Math.max(Date.now(), lastTs + 1000), likes: Math.max(1, Math.round((me.snsFollowers ?? 150) * (0.02 + Math.random() * 0.08))), liked: false, comments: [], seen: true };
+  snsPosts.push(p); await saveSns(); closeM($('#mcPost')); snsFilter = null; renderSns(); $('#paneSns').scrollTop = 0;
+  toast('🧵 모아에 올렸어요. 캐릭터들이 곧 댓글을 달 거예요', 2500);
+  myPostComments(p).then(() => { if (currentTab === 'sns') renderSns(); });
+};
+async function myPostComments(p) {
+  const pr = settings.provider; if ((!settings.keys[pr] && pr !== 'ollama') || !settings.models[pr]) return;
+  const max = Math.min(4, Math.max(1, +(settings.snsCmt ?? 2) + 1));
+  const cands = characters.filter(c => c.snsOn).filter(c => Math.random() < 0.3 + ((c.affection ?? baseAffection(c)) / 100) * 0.6)
+    .sort(() => Math.random() - 0.5).slice(0, max);
+  let t = p.ts;
+  for (const c of cands) {
+    const prev = visibleCmts({ comments: p.comments.map(x => ({ ...x, ts: 0 })) }).map(x => `${cmtAuthor(x).handle}: ${x.text}`).join('\n');
+    const rivals = p.comments.map(x => x.who).filter(id => id !== c.id && isRival(c, id)).map(id => characters.find(o => o.id === id)?.name).filter(Boolean);
+    const others = [...new Set(p.comments.map(x => x.who))].filter(id => id !== 'me' && id !== c.id && !rivals.includes(characters.find(o => o.id === id)?.name)).map(id => { const o = characters.find(x => x.id === id), l = o && relOf(c, id); return o ? `${o.name}${l ? `(${l.type} · ${l.close})` : '(모르는 사람)'}` : ''; }).filter(Boolean);
+    const extra = `\n\n[지금 상황 — 모아(SNS) 댓글]
+${me.name || '상대'}(@${meHandle()})가 방금 모아에 글을 올렸다:
+"${p.text}"
+${prev ? `이미 달린 댓글:\n${prev}\n` : ''}이 글에 공개 댓글을 하나 단다.
+- 다른 사람들도 보는 공개 댓글이다. 1~2줄로 짧게. 너와 ${me.name || '상대'}의 관계·호감도·기분·말투를 그대로 반영한다(연인이면 은근한 애정 표시·질투, 서먹하면 짧게).
+- 이미 달린 댓글과 겹치지 않게. 댓글 내용만 쓴다.${others.length ? `\n- 댓글창의 다른 사람: ${others.join(', ')}.` : ''}${rivals.length ? `\n- 연적 ${rivals.join(', ')}이 이미 댓글을 달았다. ${rivalRule()}` : ''}`;
+    try {
+      const r = cleanCmt((await callAIRetry(buildSystem(c, { recent: [] }) + extra, [{ role: 'user', text: `(모아에 ${me.name || '상대'}가 올린 글: "${p.text}")\n\n(연기 메모: 모아 공개 댓글로, 1~2줄)` }], { temp: 0.9, maxTokens: 800 })).trim());
+      if (!r) continue;
+      t += (1 + Math.random() * 25) * 60000;
+      p.comments.push({ id: uid(), who: c.id, text: r, ts: t, ...(rivals.length ? { replyTo: p.comments.slice().reverse().find(x => isRival(c, x.who))?.who } : {}) });
+      await saveSns();
+    } catch (e) { console.warn('my post comment', e); }
+  }
+}
 // 2) 아는 사이 캐릭터끼리 자동 댓글 (관계·친밀도에 따라 확률, 글당 최대 N개, 시간차를 두고 보임)
 const CMT_CHANCE = { '베스트 프렌드': 0.9, '친한 사이': 0.7, '어색한 사이': 0.25, '사이 안 좋음': 0.4, '원수 같은 사이': 0.5 };
 async function autoComments(p) {
   const max = Math.max(0, +(settings.snsCmt ?? 2)); if (!max) return;
   const author = characters.find(x => x.id === p.cid); if (!author) return;
   const cands = (author.links || []).map(l => ({ l, o: characters.find(x => x.id === l.id) })).filter(x => x.o && x.o.snsOn)
-    .filter(x => Math.random() < (x.l.type?.startsWith('연적') ? 0.6 : (CMT_CHANCE[x.l.close] ?? 0.4))).sort(() => Math.random() - 0.5).slice(0, max);
+    .filter(x => Math.random() < (x.l.type?.startsWith('연적') ? 0.9 : (CMT_CHANCE[x.l.close] ?? 0.4))).sort(() => Math.random() - 0.5).slice(0, max);
   let t = p.ts;
   for (const { o } of cands) {
     const back = (o.links || []).find(x => x.id === author.id) || {};
@@ -2806,10 +2916,19 @@ async function autoComments(p) {
 ${o.style ? '[말투] ' + o.style.slice(0, 160) : ''}
 [${author.name}과의 관계] ${back.type || '아는 사이'} · ${back.close || '보통'} — ${TYPE_HINT[back.type] ? TYPE_HINT[back.type] + '. ' : ''}${CLOSE_HINT[back.close] || ''}${back.nick ? ` / 부르는 호칭: '${back.nick}'` : ''}${back.speech ? ` / 말투: ${back.speech}` : ''}
 [${author.name}의 글] ${p.text}${prev ? `\n[이미 달린 댓글]\n${prev}` : ''}
-규칙: 공개 댓글 1줄(길어야 2줄). 관계·친밀도에 맞게(친하면 장난·리액션, 사이 나쁘면 비꼼·견제, 어색하면 짧고 무난하게). 이미 달린 댓글과 겹치지 않게. 댓글 내용만 출력.`;
+규칙: 공개 댓글 1줄(길어야 2줄). 관계·친밀도에 맞게(친하면 장난·리액션, 사이 나쁘면 비꼼·견제, 어색하면 짧고 무난하게). 이미 달린 댓글과 겹치지 않게. 댓글 내용만 출력.${back.type?.startsWith('연적') ? '\n' + rivalRule() : ''}`;
     try {
       const r = cleanCmt((await callAIRetry('너는 캐릭터가 되어 SNS(모아) 댓글을 쓰는 작가다. 댓글 내용만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.9, maxTokens: 600 })).trim());
-      if (r) { t += (5 + Math.random() * 85) * 60000; p.comments = p.comments || []; p.comments.push({ id: uid(), who: o.id, text: r, ts: t }); await saveSns(); }
+      if (r) { t += (5 + Math.random() * 85) * 60000; p.comments = p.comments || []; p.comments.push({ id: uid(), who: o.id, text: r, ts: t }); await saveSns();
+        // 연적이 시비를 걸면 글쓴이가 받아치고, 가끔 한 번 더 오감
+        if (back.type?.startsWith('연적') && Math.random() < 0.85) {
+          const all = () => ({ comments: p.comments.map(x => ({ ...x, ts: 0 })) });
+          const r2 = await charReplyCmt(author, { ...p, comments: all().comments }, o.id, r);
+          if (r2) { t += (2 + Math.random() * 30) * 60000; p.comments.push({ id: uid(), who: author.id, text: r2, ts: t, replyTo: o.id }); await saveSns();
+            if (Math.random() < 0.5) { const r3 = await charReplyCmt(o, { ...p, comments: all().comments }, author.id, r2);
+              if (r3) { t += (2 + Math.random() * 30) * 60000; p.comments.push({ id: uid(), who: o.id, text: r3, ts: t, replyTo: author.id }); await saveSns(); } } }
+        }
+      }
     } catch (e) { console.warn('auto comment', e); }
   }
 }
