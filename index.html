@@ -386,6 +386,9 @@ html.kb .composer{padding-bottom:8px}
 .reply-chip{display:none;align-items:center;gap:6px;font-size:13px;color:#555;margin-top:8px}
 .reply-chip.show{display:flex}
 .reply-chip button{color:#999;font-size:14px}
+.modal-bg{inset:auto;left:0;right:0;top:var(--app-top,0px);height:var(--app-h,100dvh)}
+.modal{max-height:calc(var(--app-h,100dvh) * .94)}
+html.kbm .modal{padding-bottom:14px}
 </style>
 </head>
 <body>
@@ -2429,6 +2432,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   window.addEventListener('orientationchange', refit);
   window.addEventListener('resize', fit);
   const inp = document.getElementById('input');
+  // 팝업 안의 입력칸도 키보드 위로 보이게: 보이는 영역에 팝업을 맞춤
+  const isField = el => el && el !== inp && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|file|range|color|button)$/.test(el.type)));
+  document.addEventListener('focusin', e => { if (!isField(e.target)) return; document.documentElement.classList.add('kbm'); refit(); setTimeout(() => e.target.scrollIntoView({ block: 'nearest' }), 350); });
+  document.addEventListener('focusout', e => { if (!isField(e.target)) return; setTimeout(() => { if (!isField(document.activeElement)) { document.documentElement.classList.remove('kbm'); refit(); } }, 120); });
   inp.addEventListener('focus', () => { document.documentElement.classList.add('kb'); nearBottom = true; setTimeout(fit, 50); setTimeout(fit, 300); });
   inp.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== inp) { document.documentElement.classList.remove('kb'); fit(); } }, 120); });
   fit();
