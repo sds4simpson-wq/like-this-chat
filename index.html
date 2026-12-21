@@ -863,6 +863,29 @@ const ATTITUDE_NUDGE = [
 ];
 const activeConcept = c => (c?.concepts || []).find(x => x.id === c.activeConcept) || null;
 const chatOnly = list => list.filter(m => m.role === 'user' || m.role === 'assistant');
+// 한 사람의 하루는 하나: 1:1 기록과 단톡 기록을 시간순으로 한 줄에 엮는다.
+// base: API로 보낼 메시지들(ts 있음), events: 다른 방의 메시지 [{ts, who, text}], label: 블록 머리말
+function weaveTimeline(base, events, head, tail) {
+  const out = [], ev = [...events].sort((a, b) => a.ts - b.ts); let i = 0;
+  const block = upto => { const chunk = []; while (i < ev.length && ev[i].ts < upto) chunk.push(ev[i++]); if (chunk.length) out.push({ role: 'user', text: `${head(chunk[0])}\n${chunk.map(e => `${e.who}: ${e.text}`).join('\n')}\n${tail}` }); };
+  const first = base[0]?.ts || 0;
+  while (i < ev.length && ev[i].ts < first) i++; // 1:1 기록보다 오래된 건 생략
+  base.forEach((m, k) => { if (k === base.length - 1 && m.role === 'user') block(Infinity); else block(m.ts || 0); out.push(m); });
+  block(Infinity);
+  // 같은 역할이 연달아 오면 합침
+  const merged = [];
+  for (const m of out) { const l = merged[merged.length - 1]; if (l && l.role === m.role && !l.images && !m.images) merged[merged.length - 1] = { ...l, text: l.text + '\n' + m.text, ts: m.ts }; else merged.push({ ...m }); }
+  return merged;
+}
+// c가 참여한 단톡방들의 최근 메시지를 이벤트로
+async function groupEventsFor(c, since) {
+  const ev = [], myName = me.name || '나';
+  for (const g of groups.filter(g => (g.members || []).includes(c.id) && (g.updatedAt || 0) > since)) {
+    const list = chatOnly((await DB.get('group:' + g.id)) || []).filter(m => (m.ts || 0) > since).slice(-30);
+    list.forEach(m => ev.push({ ts: m.ts || 0, g, who: m.role === 'user' ? `${myName}(사용자)` : m.speaker === c.id ? '너' : (characters.find(x => x.id === m.speaker)?.name || m.speakerName || '누군가'), text: (m.text || '').replace(/\s*\n\s*/g, ' / ').slice(0, 200) }));
+  }
+  return ev.slice(-40);
+}
 async function saveChars() { await DB.set('characters', characters); }
 async function saveMsgs() { if (curGroupId) await DB.set('group:' + curGroupId, messages); else if (currentId) await DB.set('chat:' + currentId, messages); }
 
@@ -1459,6 +1482,11 @@ async function send(regen = false, payMsg = null) {
   busy = true; renderMsgs(); saveMsgs();
   try {
     let recent = chatOnly(messages).slice(-settings.ctx);
+    { // 같은 시간대 단톡방 대화를 1:1 흐름 사이에 끼워 넣음 → 한 사람으로서 둘 다 기억
+      const since = Math.max(recent[0]?.ts || 0, Date.now() - 6 * 3600000);
+      const gev = await groupEventsFor(c, since);
+      recent = weaveTimeline(recent, gev, e => `(같은 시각, 단톡방 '${groupTitle(e.g)}'에서 오간 대화 — 너도 거기 있었다. 거기 '${me.name || '사용자'}(사용자)'가 지금 1:1 상대와 같은 사람)`, `(단톡 끝 — 여기서부터 다시 ${me.name || '사용자'}와 단둘이 하는 1:1)`);
+    }
     const styleMemo = c.style ? ` 말투 꼭 지키기: ${c.style.replace(/\s+/g, ' ').slice(0, 160)}` : '';
     const lastU = [...chatMsgs].reverse().find(m => m.role === 'user' && !m.pay);
     const honor = lastU ? (/(요|니다|세요|까요|죠|습니까|셨어요|해요)[\s?!.~ㅋㅎㅠ^]*$/.test(lastU.text.trim()) ? '존댓말' : '반말') : '';
@@ -2765,9 +2793,9 @@ function groupTranscriptFor(c, list) {
   chatOnly(list).slice(-settings.ctx).forEach(m => {
     const mine = m.role === 'assistant' && m.speaker === c.id;
     const who = m.role === 'user' ? myName : (characters.find(x => x.id === m.speaker)?.name || m.speakerName || '누군가');
-    const item = mine ? { role: 'assistant', text: m.text } : { role: 'user', text: `[${who}] ${m.text}` };
+    const item = mine ? { role: 'assistant', text: m.text, ts: m.ts } : { role: 'user', text: `[${who}] ${m.text}`, ts: m.ts };
     const last = out[out.length - 1];
-    if (last && last.role === item.role) last.text += '\n' + item.text; else out.push(item);
+    out.push(item); void last;
   });
   if (out[0]?.role === 'assistant') out.unshift({ role: 'user', text: '(단톡방 대화 시작)' });
   return out;
@@ -2831,6 +2859,9 @@ async function sendGroup() {
       if (!groupMembers(g).some(x => x.id === c.id)) continue;
       groupTyping = c; if (curGroupId === gid) renderMsgs();
       let recent = groupTranscriptFor(c, list);
+      { const dm = chatOnly((await DB.get('chat:' + c.id)) || []).filter(m => Date.now() - (m.ts || 0) < 6 * 3600000).slice(-12)
+          .map(m => ({ ts: m.ts || 0, who: m.role === 'user' ? `${me.name || '사용자'}` : '너', text: (m.text || '').replace(/\s*\n\s*/g, ' / ').slice(0, 200) }));
+        recent = weaveTimeline(recent, dm, () => `(같은 시각, ${me.name || '사용자'}와 단둘이 나눈 1:1 갠톡 — 단톡의 다른 사람은 못 봤다. 같은 하루, 같은 너다)`, '(갠톡 끝 — 여기서부터 다시 단톡방)'); }
       const memo = [(c.style ? `말투 꼭 지키기: ${c.style.replace(/\s+/g, ' ').slice(0, 160)}` : ''), (c.rules ? `행동 규칙 반드시 지키기: ${c.rules.replace(/\s+/g, ' ').slice(0, 240)}` : ''), `너는 ${c.name}로서 한 번만 말한다`].filter(Boolean).join(' / ');
       const last = recent[recent.length - 1];
       if (last?.role === 'user') last.text += `\n\n(연기 메모 — 답장에 언급하지 말 것: ${memo})`;
@@ -2843,7 +2874,7 @@ async function sendGroup() {
 - 다른 참여자가 방금 한 말이 있으면 똑같은 말을 반복하지 말고, 필요하면 짧게 맞장구치거나 받아친다.
 - 다른 참여자에게 말을 걸거나 받아칠 때는 [네가 아는 사람들]에 적힌 그 사람에 대한 호칭·말투(반말/존댓말)·인사 방식을 그대로 쓴다. ${myName}(사용자)에게는 원래 너의 말투를 쓴다.
 - ${others.length ? `${others.map(x => x.name).join(', ')} 중 [네가 아는 사람들]에 없는 사람은 이 방에서 처음 알게 된 사이다. 성격에 맞게 어색하게 또는 예의 있게 대한다.` : ''}${others.map(o => ageLine(c, o)).filter(Boolean).length ? `\n- 참여자 나이: ${others.map(o => ageLine(c, o)).filter(Boolean).join(' / ')}. 처음 만난 사이라도 나이 순서를 의식한다(손위에게는 예의, 동갑·손아래에게는 편하게).` : ''}
-- 1:1에서 ${myName}와 단둘이 나눈 사적인 얘기는 다른 사람 앞에서 함부로 꺼내지 않는다.${await recentDmBlock(c)}
+- 1:1에서 ${myName}와 단둘이 나눈 사적인 얘기는 다른 사람 앞에서 함부로 꺼내지 않는다. 대화 기록 중간의 '(1:1 갠톡)' 부분이 그것이다. 단톡과 갠톡은 같은 하루, 같은 너의 대화다.
 - 단톡방에서는 [[복귀:...]] 줄을 붙이지 않는다.
 - ${isCmdText(text) ? '이번은 지시 모드다. 아래 [지시 모드] 규칙을 따른다.' : '1~2줄로 짧게 쓴다.'}`;
       const sys = buildSystem(c, { group: gid, names: members.map(x => x.name), recent: list.slice(-8) }).replace('사용자와 1:1 메신저 대화를 한다', '사용자가 만든 단톡방에서 다른 사람들과 함께 대화한다') + extra;
