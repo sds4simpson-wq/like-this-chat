@@ -519,6 +519,9 @@ html.kbm .modal{padding-bottom:14px}
   </div>
   <div class="hint" style="margin-top:6px">모아 프사를 비워두면 채팅 프사를 같이 써요.</div>
   <label>이름</label><input id="cName" placeholder="예: 하린">
+  <div style="display:flex;gap:8px"><div style="flex:1"><label>출생연도</label><input id="cBirth" type="number" inputmode="numeric" min="1950" max="2010" placeholder="예: 1997"></div>
+    <div style="flex:1"><label>성별</label><select id="cGender"><option value="">선택 안 함</option><option value="F">여자</option><option value="M">남자</option></select></div></div>
+  <div class="hint" style="margin-top:4px">비워두면 설정 글의 'OO년생'·'OO살'에서 자동으로 찾아요. 아는 사람끼리 언니·오빠·형·누나·동생 호칭에 쓰여요.</div>
   <label>모아 계정</label><input id="cSnsId" placeholder="예: harin_0412 (비워두면 이름으로 자동)" autocapitalize="off" autocomplete="off">
   <label>모아 팔로워 수</label><input id="cSnsFollowers" type="number" min="0" placeholder="비워두면 랜덤으로 정해져요 (좋아요 수가 여기에 비례)">
   <label>한 줄 소개 (목록에 표시)</label><input id="cTagline" placeholder="예: 동네 카페 사장, 무뚝뚝하지만 다정함">
@@ -627,6 +630,8 @@ html.kbm .modal{padding-bottom:14px}
   <div class="hint">모든 캐릭터가 공통으로 알고 있는 나에 대한 정보예요.</div>
   <div class="av-pick" style="margin-top:14px"><div class="avatar" id="meAvatarPrev" style="cursor:pointer">나</div><button class="btn" id="meAvatarBtn" style="flex:none;padding:9px 14px">프로필 사진 선택</button><input type="file" id="meAvatarFile" accept="image/*" hidden></div>
   <label>캐릭터가 나를 부르는 이름</label><input id="meName" placeholder="예: 동섭">
+  <div style="display:flex;gap:8px"><div style="flex:1"><label>출생연도</label><input id="meBirth" type="number" inputmode="numeric" min="1950" max="2010" placeholder="예: 1994"></div>
+    <div style="flex:1"><label>성별</label><select id="meGender"><option value="">선택 안 함</option><option value="M">남자</option><option value="F">여자</option></select></div></div>
   <label>내 모아 계정</label><input id="meSnsId" placeholder="예: dongseob_94 (댓글에 이 이름으로 보여요)" autocapitalize="off" autocomplete="off">
   <label>상태메시지</label><input id="meStatus" placeholder="친구 탭 내 프로필에 보이는 한 줄">
   <label>나에 대한 소개</label><textarea id="meAbout" rows="5" placeholder="나이, 하는 일, 관심사, 대화할 때 원하는 것 등"></textarea>
@@ -1068,6 +1073,36 @@ async function listModels(p, key) {
 }
 
 /* ================= 프롬프트 구성 ================= */
+/* ===== 나이·성별 (언니·오빠·형·누나·동생) ===== */
+const THIS_YEAR = () => new Date().getFullYear();
+function yearOf(x) {
+  if (!x) return null; if (x.birthYear) return +x.birthYear;
+  const t = [x.persona, x.tagline, x.about, x.detail && Object.values(x.detail).join(' ')].filter(Boolean).join(' ');
+  let m = t.match(/((?:19|20)\d{2})\s*년\s*생/); if (m) return +m[1];
+  m = t.match(/(?:^|[^\d])(\d{2})\s*년\s*생/); if (m) { const n = +m[1]; return n > (THIS_YEAR() % 100) ? 1900 + n : 2000 + n; }
+  m = t.match(/(?:나이\s*[:：]?\s*)?(?:^|[^\d])([1-6]\d)\s*(?:살|세)/); if (m) return THIS_YEAR() - (+m[1]);
+  return null;
+}
+function genderOf(x) {
+  if (!x) return ''; if (x.gender) return x.gender;
+  const t = [x.persona, x.tagline, x.about].filter(Boolean).join(' ');
+  if (/(여자|여성|여대생|아가씨|걸그룹|여친)/.test(t) && !/(남자|남성)/.test(t)) return 'F';
+  if (/(남자|남성)/.test(t) && !/(여자|여성)/.test(t)) return 'M';
+  return '';
+}
+function olderTitle(speaker, other) {
+  const s = genderOf(speaker), o = genderOf(other);
+  if (s && o) return s === 'F' ? (o === 'F' ? '언니' : '오빠') : (o === 'M' ? '형' : '누나');
+  return '언니·오빠·형·누나 중 성별에 맞는 것';
+}
+// c 기준으로 o가 몇 살 위/아래인지 + 호칭 힌트
+function ageLine(c, o, oName) {
+  const a = yearOf(c), b = yearOf(o); if (!a || !b) return '';
+  const d = a - b, nm = oName || o.name || '상대';
+  if (d === 0) return `${nm}: ${b}년생 — 너와 동갑(친구 사이 호칭)`;
+  if (d > 0) return `${nm}: ${b}년생 — 너보다 ${d}살 위. 너에게 '${olderTitle(c, o)}'뻘이다`;
+  return `${nm}: ${b}년생 — 너보다 ${-d}살 아래. 너에게 동생뻘이다(너를 '${olderTitle(o, c)}'라고 부를 나이)`;
+}
 function knownPeople(c) {
   const ls = (c.links || []).map(l => ({ l, o: characters.find(x => x.id === l.id) })).filter(x => x.o);
   if (!ls.length) return '';
@@ -1076,13 +1111,14 @@ function knownPeople(c) {
     const back = (o.links || []).find(x => x.id === c.id) || {};
     const way = (nick, speech, greet, fallback) => [nick ? `호칭 '${nick}'` : fallback, speech ? `말투 ${speech}` : '', greet ? `인사 "${greet}" 식` : ''].filter(Boolean).join(' / ');
     return `- ${o.name}: ${l.type} · ${l.close} — ${TYPE_HINT[l.type] ? TYPE_HINT[l.type] + '. ' : ''}${CLOSE_HINT[l.close] || ''}
-  너 → ${o.name}: ${way(l.nick, l.speech, l.greet, '호칭은 관계에 맞게')}
+  ${ageLine(c, o) ? `나이: ${ageLine(c, o).replace(o.name + ': ', '')}\n  ` : ''}너 → ${o.name}: ${way(l.nick, l.speech, l.greet, ageLine(c, o) ? '호칭은 관계와 나이 순서에 맞게' : '호칭은 관계에 맞게')}
   ${o.name} → 너: ${way(back.nick, back.speech, back.greet, '호칭은 관계에 맞게')}${desc ? `\n  어떤 사람인지: ${desc}` : ''}${(o.statusMsg || o.tagline) ? `\n  지금 메신저 상태메시지: "${o.statusMsg || o.tagline}" (네 친구목록에서 보인다)` : ''}`;
   });
   return `[네가 아는 사람들 — 사용자도 아는 사이다]
 ${lines.join('\n')}
 - 대화 흐름상 자연스러울 때 이 사람들을 가끔 언급해도 된다(예: 같이 있었던 일, 근황, 뒷담, 안부). 매번 꺼내지는 않는다.
 - 그 사람을 부르거나, 그 사람에게 말하거나, 그 사람 얘기를 전할 때는 위에 적힌 호칭·말투·인사 방식을 그대로 지킨다. 반말/존댓말이 정해져 있으면 절대 바꾸지 않는다.
+- 나이가 적혀 있으면 서열을 지킨다: 호칭이 따로 정해져 있지 않으면 손위는 '이름+언니/오빠/형/누나'로, 동갑은 이름으로, 손아래는 이름(이름+아/야)으로 부른다. 손위를 이름만으로 부르지 않는다.
 - 그 사람이 너에게 한 말을 옮길 때도 그 사람의 호칭·말투로 옮긴다. (예: "지수가 또 나한테 'ㅎㅇ' 하나 보냈더라")
 - 사용자가 이 사람 얘기를 하면 아는 사람으로서 관계에 맞게 반응한다.
 - 이 사람과 사용자가 나눈 대화 내용은 모른다. 모르는 일은 지어내서 단정하지 말고 되묻는다.
@@ -1211,6 +1247,11 @@ function buildSystem(c, opt = {}) {
   if (myPosts.length) parts.push(`[네가 최근 모아(@${snsHandle(c)})에 올린 글]\n${myPosts.map(p => `- ${fmtAgo(p.ts)} 전: ${p.text.replace(/\n/g, ' / ')}${p.liked ? ' (상대가 좋아요 누름)' : ''}${(p.comments || []).filter(x => x.who === 'me').slice(-1).map(x => ` (상대 댓글: "${x.text}")`).join('')}${visibleCmts(p).filter(x => x.who !== 'me' && x.who !== c.id).slice(-2).map(x => ` (${characters.find(o => o.id === x.who)?.name || '누군가'} 댓글: "${x.text}")`).join('')}`).join('\n')}\n- 상대가 모아(SNS) 얘기를 꺼내면 알고 있다. 네가 먼저 꺼내는 건 가끔만.`);
   if (c.banned) parts.push(`[금지 주제]\n${c.banned}\n이 주제는 먼저 꺼내지 않는다. 사용자가 꺼내면 캐릭터답게 자연스럽게 화제를 돌린다.`);
   if (c.examples) parts.push(`[대화 예시 — 말투 참고용]\n${c.examples}`);
+  { const cy = yearOf(c), my = yearOf(me), cg = genderOf(c), mg = genderOf(me), myN = me.name || '사용자';
+    const al = [];
+    if (cy) al.push(`- 너: ${cy}년생(올해 생일이 지나면 만 ${THIS_YEAR() - cy}살)${cg ? ` · ${cg === 'F' ? '여자' : '남자'}` : ''}. 나이를 물으면 이대로 답하고, 학번·띠·학창시절 시기도 이에 맞춘다.`);
+    if (my) al.push(`- ${myN}(사용자): ${my}년생${mg ? ` · ${mg === 'F' ? '여자' : '남자'}` : ''}${cy ? (cy === my ? ' — 너와 동갑' : cy > my ? ` — 너보다 ${cy - my}살 위` : ` — 너보다 ${my - cy}살 아래`) : ''}. 호칭·존댓말은 정해진 관계·말투 설정을 따른다.`);
+    if (al.length) parts.push(`[나이]\n${al.join('\n')}`); }
   if (c.statusMsg || c.tagline) parts.push(`[네 메신저 상태메시지]\n"${c.statusMsg || c.tagline}"\n- 네가 직접 걸어 둔 것이다. 상대가 물어보면 당연히 알고 있고, 왜 그렇게 써 뒀는지 캐릭터답게 답한다. 먼저 꺼낼 필요는 없다.`);
   if (me.name || me.about || me.statusMsg) parts.push(`[대화 상대(사용자)]\n${me.name ? '이름/호칭: ' + me.name + '\n' : ''}${me.about ? me.about + '\n' : ''}${me.statusMsg ? `현재 메신저 상태메시지: "${me.statusMsg}" (상대의 근황을 짐작하는 참고용. 매번 언급하지 않는다)` : ''}`.trim());
   const known = knownPeople(c);
@@ -1861,6 +1902,7 @@ function openCharEditor(c) {
   $('#cSnsId').value = c?.snsId || ''; $('#cSnsOn').checked = !!c?.snsOn; $('#cSnsFollowers').value = c?.snsFollowers ?? '';
   $('#mCharTitle').textContent = c ? '캐릭터 편집' : '새 캐릭터';
   $('#cName').value = c?.name || ''; $('#cTagline').value = c?.tagline || '';
+  $('#cBirth').value = c?.birthYear || ''; $('#cGender').value = c?.gender || '';
   $('#cPersona').value = c?.persona || ''; $('#cStyle').value = c?.style || '';
   $('#cExamples').value = c?.examples || ''; $('#cGreeting').value = c?.greeting || '';
   $('#cRate').value = c?.rate || 1; $('#cPitch').value = c?.pitch || 1;
@@ -1950,7 +1992,8 @@ const cropper = (() => {
 function openCropper(src, cb) { cropper.open(src, cb); }
 $('#cSave').onclick = async () => {
   const name = $('#cName').value.trim(); if (!name) return toast('이름을 입력해주세요');
-  const data = { name, tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
+  const by = +$('#cBirth').value;
+  const data = { name, birthYear: by >= 1900 && by <= 2015 ? by : null, gender: $('#cGender').value || '', tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
     examples: $('#cExamples').value.trim(), greeting: $('#cGreeting').value.trim(), avatar: editAvatar, rate: +$('#cRate').value || 1, pitch: +$('#cPitch').value || 1,
     banned: $('#cBanned').value.trim(), rules: $('#cRules').value.trim(), statusMsg: $('#cStatus').value.trim(), bg: editBg, attitude: +$('#cAttitude').value, selfTalk: $('#cPing').checked, snsOn: $('#cSnsOn').checked, snsId: $('#cSnsId').value.trim().replace(/^@+/, '').replace(/\s+/g, '_').slice(0, 30), snsAvatar: editSnsAvatar, snsFollowers: $('#cSnsFollowers').value !== '' ? Math.max(0, Math.round(+$('#cSnsFollowers').value || 0)) : (editing?.snsFollowers ?? Math.round(150 + Math.random() ** 2 * 3000)), autoOff: { status: !$('#cAutoStatus').checked, follow: !$('#cAutoFollow').checked, mem: !$('#cAutoMem').checked }, detail: getDetailFields(),
     links: editLinks.filter((l, i, a) => l.id && l.id !== editing?.id && a.findIndex(x => x.id === l.id) === i).map(l => ({ id: l.id, type: l.type, close: l.close, nick: (l.nick || '').trim(), speech: l.speech || '', greet: (l.greet || '').trim() })),
@@ -2075,11 +2118,11 @@ async function restartChat(id) {
 /* ---- 내 정보 ---- */
 let editMeAvatar = null;
 const showMeAv = () => { $('#meAvatarPrev').innerHTML = editMeAvatar ? `<img src="${editMeAvatar}">` : '나'; };
-$('#btnMe').onclick = () => { $('#meName').value = me.name || ''; $('#meSnsId').value = me.snsId || ''; $('#meAbout').value = me.about || ''; $('#meStatus').value = me.statusMsg || ''; editMeAvatar = me.avatar || null; showMeAv(); openM('#mMe'); };
+$('#btnMe').onclick = () => { $('#meName').value = me.name || ''; $('#meBirth').value = me.birthYear || ''; $('#meGender').value = me.gender || ''; $('#meSnsId').value = me.snsId || ''; $('#meAbout').value = me.about || ''; $('#meStatus').value = me.statusMsg || ''; editMeAvatar = me.avatar || null; showMeAv(); openM('#mMe'); };
 $('#meAvatarBtn').onclick = () => $('#meAvatarFile').click();
 $('#meAvatarFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; openCropper(await fileToDataURL(f, 2048, 0.92), out => { editMeAvatar = out; showMeAv(); }); };
 $('#meAvatarPrev').onclick = () => { if (editMeAvatar) openCropper(editMeAvatar, out => { editMeAvatar = out; showMeAv(); }); };
-$('#meSave').onclick = async () => { me = { ...me, name: $('#meName').value.trim(), snsId: $('#meSnsId').value.trim().replace(/^@+/, '').replace(/\s+/g, '_').slice(0, 30), about: $('#meAbout').value.trim(), statusMsg: $('#meStatus').value.trim(), avatar: editMeAvatar }; await DB.set('me', me); closeM($('#meSave')); renderFriends(); toast('저장했어요'); };
+$('#meSave').onclick = async () => { const mby = +$('#meBirth').value; me = { ...me, birthYear: mby >= 1900 && mby <= 2015 ? mby : null, gender: $('#meGender').value || '', name: $('#meName').value.trim(), snsId: $('#meSnsId').value.trim().replace(/^@+/, '').replace(/\s+/g, '_').slice(0, 30), about: $('#meAbout').value.trim(), statusMsg: $('#meStatus').value.trim(), avatar: editMeAvatar }; await DB.set('me', me); closeM($('#meSave')); renderFriends(); toast('저장했어요'); };
 
 /* ---- 설정 ---- */
 const KEY_HINT = {
@@ -2771,7 +2814,7 @@ async function sendGroup() {
 - 이 방에서는 ${myName}(사용자)이 한 말에 대답만 한다. 먼저 새 화제를 크게 벌리지 않는다.
 - 다른 참여자가 방금 한 말이 있으면 똑같은 말을 반복하지 말고, 필요하면 짧게 맞장구치거나 받아친다.
 - 다른 참여자에게 말을 걸거나 받아칠 때는 [네가 아는 사람들]에 적힌 그 사람에 대한 호칭·말투(반말/존댓말)·인사 방식을 그대로 쓴다. ${myName}(사용자)에게는 원래 너의 말투를 쓴다.
-- ${others.length ? `${others.map(x => x.name).join(', ')} 중 [네가 아는 사람들]에 없는 사람은 이 방에서 처음 알게 된 사이다. 성격에 맞게 어색하게 또는 예의 있게 대한다.` : ''}
+- ${others.length ? `${others.map(x => x.name).join(', ')} 중 [네가 아는 사람들]에 없는 사람은 이 방에서 처음 알게 된 사이다. 성격에 맞게 어색하게 또는 예의 있게 대한다.` : ''}${others.map(o => ageLine(c, o)).filter(Boolean).length ? `\n- 참여자 나이: ${others.map(o => ageLine(c, o)).filter(Boolean).join(' / ')}. 처음 만난 사이라도 나이 순서를 의식한다(손위에게는 예의, 동갑·손아래에게는 편하게).` : ''}
 - 1:1에서 ${myName}와 단둘이 나눈 사적인 얘기는 다른 사람 앞에서 함부로 꺼내지 않는다.
 - 단톡방에서는 [[복귀:...]] 줄을 붙이지 않는다.
 - ${isCmdText(text) ? '이번은 지시 모드다. 아래 [지시 모드] 규칙을 따른다.' : '1~2줄로 짧게 쓴다.'}`;
