@@ -1103,6 +1103,20 @@ function ageLine(c, o, oName) {
   if (d > 0) return `${nm}: ${b}년생 — 너보다 ${d}살 위. 너에게 '${olderTitle(c, o)}'뻘이다`;
   return `${nm}: ${b}년생 — 너보다 ${-d}살 아래. 너에게 동생뻘이다(너를 '${olderTitle(o, c)}'라고 부를 나이)`;
 }
+// 사용자가 캐릭터보다 손위인지 + 호칭 (설정에서 사용자 호칭을 따로 정했으면 null)
+function userSenior(c) {
+  const cy = yearOf(c), my = yearOf(me); if (!cy || !my || my >= cy) return null;
+  const nm = given => given && new RegExp(given + '\\s*(아|야)(?![가-힣])').test([c.persona, c.style, c.rules, c.examples, activeConcept(c)?.setup].filter(Boolean).join(' '));
+  const g = givenName(me.name || '');
+  if (nm(me.name) || nm(g)) return null; // 설정에 '동섭아'처럼 이름 호칭이 적혀 있으면 그걸 따름
+  return { gap: cy - my, title: olderTitle(c, me) };
+}
+// '동섭아/동섭야' → '동섭 오빠' (손위인데 이름만 부른 경우 자동 교정)
+function fixUserVocative(c, t) {
+  const s = userSenior(c); if (!s || !me.name || /·/.test(s.title)) return t;
+  const forms = [...new Set([me.name, givenName(me.name)])].filter(n => n && n.length >= 2).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return t.replace(new RegExp('(' + forms.join('|') + ')\\s*(아|야)(?=[\\s.,!?~…ㅋㅎㅠㅜ^♡♥]|$)', 'g'), (m, n) => `${givenName(me.name) || n} ${s.title}`);
+}
 function knownPeople(c) {
   const ls = (c.links || []).map(l => ({ l, o: characters.find(x => x.id === l.id) })).filter(x => x.o);
   if (!ls.length) return '';
@@ -1250,16 +1264,17 @@ function buildSystem(c, opt = {}) {
   { const cy = yearOf(c), my = yearOf(me), cg = genderOf(c), mg = genderOf(me), myN = me.name || '사용자';
     const al = [];
     if (cy) al.push(`- 너: ${cy}년생(올해 생일이 지나면 만 ${THIS_YEAR() - cy}살)${cg ? ` · ${cg === 'F' ? '여자' : '남자'}` : ''}. 나이를 물으면 이대로 답하고, 학번·띠·학창시절 시기도 이에 맞춘다.`);
-    if (my) al.push(`- ${myN}(사용자): ${my}년생${mg ? ` · ${mg === 'F' ? '여자' : '남자'}` : ''}${cy ? (cy === my ? ' — 너와 동갑' : cy > my ? ` — 너보다 ${cy - my}살 위` : ` — 너보다 ${my - cy}살 아래`) : ''}. 호칭·존댓말은 정해진 관계·말투 설정을 따른다.`);
+    const us = userSenior(c);
+    if (my) al.push(`- ${myN}(사용자): ${my}년생${mg ? ` · ${mg === 'F' ? '여자' : '남자'}` : ''}${cy ? (cy === my ? ' — 너와 동갑' : cy > my ? ` — 너보다 ${cy - my}살 위` : ` — 너보다 ${my - cy}살 아래`) : ''}.${us ? ` 손위다. 부를 때는 '${us.title}' 또는 '${givenName(myN)} ${us.title}'라고 부른다. '${givenName(myN)}아', '${givenName(myN)}야'처럼 손아래 부르듯 이름만 부르는 것은 절대 금지.${us.gap >= 5 ? ' 나이 차이가 크다. 말투 설정에 반말이 정해져 있지 않으면 존댓말을 쓴다.' : ''}` : ' 호칭·존댓말은 정해진 관계·말투 설정을 따른다.'}`);
     if (al.length) parts.push(`[나이]\n${al.join('\n')}`); }
   if (c.statusMsg || c.tagline) parts.push(`[네 메신저 상태메시지]\n"${c.statusMsg || c.tagline}"\n- 네가 직접 걸어 둔 것이다. 상대가 물어보면 당연히 알고 있고, 왜 그렇게 써 뒀는지 캐릭터답게 답한다. 먼저 꺼낼 필요는 없다.`);
-  if (me.name || me.about || me.statusMsg) parts.push(`[대화 상대(사용자)]\n${me.name ? '이름/호칭: ' + me.name + '\n' : ''}${me.about ? me.about + '\n' : ''}${me.statusMsg ? `현재 메신저 상태메시지: "${me.statusMsg}" (상대의 근황을 짐작하는 참고용. 매번 언급하지 않는다)` : ''}`.trim());
+  if (me.name || me.about || me.statusMsg) parts.push(`[대화 상대(사용자)]\n${me.name ? (userSenior(c) ? `이름: ${me.name} (너보다 손위 — 부를 때는 '${userSenior(c).title}')` : '이름/호칭: ' + me.name) + '\n' : ''}${me.about ? me.about + '\n' : ''}${me.statusMsg ? `현재 메신저 상태메시지: "${me.statusMsg}" (상대의 근황을 짐작하는 참고용. 매번 언급하지 않는다)` : ''}`.trim());
   const known = knownPeople(c);
   if (known) parts.push(known);
   if (c.memories?.length) parts.push(`[네가 기억하고 있는 사실]\n${c.memories.slice(-MEM_MAX).map(m => '- ' + m.text).join('\n')}`);
   if (c.summary) parts.push(`[이전 대화 요약]\n${c.summary}`);
   const gm = groupMemoryBlock(c, opt.group, opt.group ? 0 : opt.since); if (gm) parts.push(gm);
-  const nr = nameRule(namesFor(c, opt.names || [])); if (nr) parts.push(nr);
+  const nr = nameRule(namesFor(c, opt.names || []).filter(n => !(userSenior(c) && me.name && (n === me.name || n === givenName(me.name))))); if (nr) parts.push(nr);
   parts.push(TOPIC_RULE + (offHours() ? '\n- 지금은 퇴근 후·주말·밤 시간이다. 상대가 먼저 꺼내지 않는 한 회사·업무 얘기는 하지 않는다.' : ''));
   const rc = opt.recent || [], rcText = rc.map(m => m.text || '').join(' ') + ' ' + (c.mood || '');
   const bodyOn = BODY_RE.test(rcText); // 몸 상태·직접 만남 관련 얘기가 최근에 있을 때만 자세한 규칙
@@ -1486,7 +1501,7 @@ async function send(regen = false, payMsg = null) {
       const st = takeStatus(r); r = st.text; lastStatus = st;
       if (!settings.allowActions) r = stripActions(r) || r;
       if (!isCmd) r = dropEcho(r, lastUser);
-      r = fixNameJosa(r, namesFor(c));
+      r = fixUserVocative(c, fixNameJosa(r, namesFor(c)));
       r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim(); // 한자·일본어 섞임 제거
       if (!settings.allowActions) r = r.split('\n').filter(Boolean).slice(0, isCmd ? 20 : 5).join('\n');
       if (isCmd) { lastStatus = { mood: null, delta: 0 }; lastAway = { min: 0 }; return r; } // 지시 모드: 기분·호감 변화 없음, 줄 수 제한 완화
@@ -2828,7 +2843,7 @@ async function sendGroup() {
       r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
       r = r.split('\n').map(x => x.trim()).filter(l => l && !/^\[[^\]]{1,12}\]/.test(l)).slice(0, gCmd ? 20 : 3).join('\n');
       if (!r) continue;
-      r = fixNameJosa(r, namesFor(c, members.map(x => x.name)));
+      r = fixUserVocative(c, fixNameJosa(r, namesFor(c, members.map(x => x.name))));
       if (!gCmd) applyStatus(c, st);
       list.push({ role: 'assistant', speaker: c.id, speakerName: c.name, text: r, ts: Date.now() });
       pushGroupRecent(g, c.name, r);
@@ -3197,7 +3212,7 @@ async function deliverProactive(c, extra, at, kind) {
   r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
   r = r.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3).join('\n');
   if (!r) return false;
-  r = fixNameJosa(r, namesFor(c));
+  r = fixUserVocative(c, fixNameJosa(r, namesFor(c)));
   if (st.mood && settings.moodSystem !== false) c.mood = st.mood;
   if (st.scene) c.scene = { text: st.scene, ts: Date.now() };
   const lastTs = list.length ? list[list.length - 1].ts || 0 : 0;
