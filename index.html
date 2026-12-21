@@ -394,6 +394,11 @@ html.kbm .modal{padding-bottom:14px}
 @keyframes fuPulse{50%{opacity:.35}}
 .fu-bar #fuCancel{padding:5px 10px 5px 6px;color:#9aa3ad;font-size:12px}
 .fu-bar.going .fu-dot{background:#2ecc71;animation:none}
+.mention-bar{display:none;gap:6px;padding:0 4px 6px;overflow-x:auto}
+.mention-bar.show{display:flex}
+.mention-bar button{flex:none;display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.9);border-radius:999px;padding:4px 10px 4px 4px;font-size:13px;color:#191919;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.mention-bar img,.mention-bar .mav{width:22px;height:22px;border-radius:50%;object-fit:cover;background:#ddd;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+.bubble .mt{color:#2f6fd6;font-weight:600}
 </style>
 </head>
 <body>
@@ -436,6 +441,7 @@ html.kbm .modal{padding-bottom:14px}
       <div class="msgs" id="msgs"></div>
       <div class="composer">
         <div class="attach-preview" id="attachPreview"></div>
+        <div class="mention-bar" id="mentionBar"></div>
         <div class="comp-row">
           <button class="icon-btn" id="btnAttach" title="사진 보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
           <textarea id="input" rows="1" placeholder="메시지 입력"></textarea>
@@ -1245,7 +1251,7 @@ ${c.rules}
 
 /* ================= 렌더링 ================= */
 function avatarHTML(c) { return c?.avatar ? `<img src="${c.avatar}" alt="">` : esc((c?.name || '?').slice(0, 1)); }
-function fmtText(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<em>$1</em>'); }
+function fmtText(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<em>$1</em>').replace(/(^|\s)(@[가-힣A-Za-z0-9_]{2,12})/g, '$1<span class="mt">$2</span>'); }
 
 function renderList() {
   const list = [...characters.filter(c => c.lastText || c.hasRoom || c.pinned), ...groups.map(g => ({ ...g, isGroup: true }))].sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
@@ -2681,6 +2687,32 @@ function applyStatus(c, st) {
   const adj = d > 0 ? Math.round(d * [1.2, 1, 0.8, 0.5, 0.3][lv]) : Math.round(d * [0.8, 1, 1.2, 1.5, 1.8][lv]);
   c.affection = Math.max(0, Math.min(100, (c.affection ?? baseAffection(c)) + adj));
 }
+// @이름 태그 찾기 (풀네임·성 뺀 이름 모두 인식)
+function mentionedIn(text, members) {
+  const out = [];
+  for (const m of text.matchAll(/@\s?([가-힣A-Za-z0-9_]+)/g)) {
+    const t = m[1];
+    const c = members.find(x => t.startsWith(x.name)) || members.find(x => givenName(x.name).length >= 2 && t.startsWith(givenName(x.name)));
+    if (c && !out.includes(c)) out.push(c);
+  }
+  return out;
+}
+// 단톡방에서 @ 입력하면 참여자 고르기
+function renderMentionBar() {
+  const bar = $('#mentionBar'); if (!bar) return;
+  const g = curGroupId && curGroup(); const v = $('#input').value, m = v.match(/@([가-힣A-Za-z0-9_]*)$/);
+  if (!g || !m) { bar.classList.remove('show'); return; }
+  const q = m[1], list = groupMembers(g).filter(c => !q || c.name.includes(q) || givenName(c.name).startsWith(q));
+  if (!list.length) { bar.classList.remove('show'); return; }
+  bar.innerHTML = list.map(c => `<button data-mn="${c.id}">${c.avatar ? `<img src="${c.avatar}">` : `<span class="mav">${esc(c.name.slice(0, 1))}</span>`}${esc(c.name)}</button>`).join('');
+  bar.classList.add('show');
+}
+$('#input').addEventListener('input', renderMentionBar);
+$('#mentionBar').addEventListener('mousedown', e => e.preventDefault()); // 키보드 안 닫히게
+$('#mentionBar').addEventListener('click', e => {
+  const b = e.target.closest('[data-mn]'); if (!b) return; const c = characters.find(x => x.id === b.dataset.mn); if (!c) return;
+  const inp = $('#input'); inp.value = inp.value.replace(/@([가-힣A-Za-z0-9_]*)$/, '@' + c.name + ' '); inp.focus(); autoGrow(); renderMentionBar();
+});
 async function sendGroup() {
   if (busy) return; const g = curGroup(); if (!g) return;
   const members = groupMembers(g);
@@ -2690,9 +2722,10 @@ async function sendGroup() {
   $('#input').value = ''; autoGrow();
   const list = messages, gid = g.id;
   pushGroupRecent(g, me.name || '나', text); g.userSince = (g.userSince || 0) + 1;
-  // 이름(또는 애칭)을 부른 사람만, 아무도 안 불렀으면 모두가 답함
-  const called = members.map(c => {
-    const names = [c.name, ...members.flatMap(o => (o.links || []).filter(l => l.id === c.id && l.nick).map(l => l.nick))].filter(n => n && n.length >= 2);
+  // @태그한 사람만 → 없으면 이름(성 뺀 이름·애칭 포함)을 부른 사람만 → 아무도 안 불렀으면 모두가 답함
+  const tagged = mentionedIn(text, members);
+  const called = tagged.length ? tagged : members.map(c => {
+    const names = [c.name, givenName(c.name), ...members.flatMap(o => (o.links || []).filter(l => l.id === c.id && l.nick).map(l => l.nick))].filter(n => n && n.length >= 2);
     const pos = Math.min(...names.map(n => text.indexOf(n)).filter(p => p >= 0));
     return { c, pos };
   }).filter(x => isFinite(x.pos)).sort((a, b) => a.pos - b.pos).map(x => x.c);
@@ -2894,20 +2927,29 @@ function cleanCmt(r) {
 // 1) 내 댓글 → 고른 사람(없으면 글쓴이)이 답글. 연적이 글쓴이면 다른 연적이 끼어들기도 함
 function relOf(a, bId) { return (a.links || []).find(x => x.id === bId) || null; }
 const isRival = (a, bId) => !!relOf(a, bId)?.type?.startsWith('연적');
-const RIVAL_CMT = `[연적 사이 — 기싸움 모드] 너와 이 사람은 사용자(${'${ME}'})를 사이에 둔 연적이다. 무난한 칭찬·덕담·평범한 리액션은 금지. 겉으론 웃는 척하지만 뼈 있는 말을 한다: 사용자와의 일·추억을 은근히 과시하기, 상대 글이나 말을 살짝 깎거나 비꼬기, "ㅎㅎ"·"^^"·이모지로 포장한 견제, 존댓말이면 과하게 공손한 비꼼. 노골적인 욕설·인신공격은 하지 않는다(보는 눈이 있는 공개 댓글이니까 더 교묘하게).`;
-const rivalRule = () => RIVAL_CMT.replace('${ME}', me.name || '사용자');
+const RIVAL_CMT = `[연적 사이 — 기싸움 모드] 연적: ${'${RV}'}. 너와 연적은 사용자(${'${ME}'})를 사이에 두고 경쟁한다. 기싸움의 대상은 연적이고, 사용자에게는 평소 관계 그대로(연인이면 다정하게) 대한다. 연적에게 하는 말에서는 무난한 칭찬·덕담·평범한 리액션 금지. 겉으론 웃는 척하지만 뼈 있는 말을 한다: 사용자와의 일·추억을 은근히 과시하기, 상대 글이나 말을 살짝 깎거나 비꼬기, "ㅎㅎ"·"^^"·이모지로 포장한 견제, 존댓말이면 과하게 공손한 비꼼. 노골적인 욕설·인신공격은 하지 않는다(보는 눈이 있는 공개 댓글이니까 더 교묘하게).`;
+const rivalRule = (rv = '그 연적') => RIVAL_CMT.split('${ME}').join(me.name || '사용자').split('${RV}').join(rv);
+// 댓글창에서 각 사람이 '이 캐릭터에게' 누구인지 붙여서 보여줌 (사용자를 연적으로 착각하지 않게)
+function whoFor(c, who) {
+  if (who === c.id) return `너(@${snsHandle(c)})`;
+  if (who === 'me') return `${me.name || '사용자'}(@${meHandle()}) = 너와 메신저로 대화하는 바로 그 사람(사용자)`;
+  const o = characters.find(x => x.id === who); if (!o) return '누군가';
+  const l = relOf(c, who);
+  return `${o.name}(@${snsHandle(o)}) = ${l ? (l.type?.startsWith('연적') ? '너의 연적(사용자를 두고 경쟁하는 사람)' : `${l.type} · ${l.close}`) : '모르는 사람'}`;
+}
 async function charReplyCmt(c, p, target, text) {
   const mine = p.cid === 'me', author = mine ? null : characters.find(x => x.id === p.cid);
-  const thread = visibleCmts(p).map(x => `${cmtAuthor(x).handle}: ${x.text}`).join('\n');
+  const thread = visibleCmts(p).map(x => `- ${whoFor(c, x.who)}${x.replyTo && x.replyTo !== p.cid ? ` → ${x.replyTo === 'me' ? (me.name || '사용자') : x.replyTo === c.id ? '너' : (characters.find(o => o.id === x.replyTo)?.name || '')}에게` : ''}: ${x.text}`).join('\n');
   const rivalsHere = [...new Set(visibleCmts(p).map(x => x.who).concat(p.cid))].filter(id => id !== c.id && isRival(c, id)).map(id => characters.find(o => o.id === id)?.name).filter(Boolean);
   const extra = `\n\n[지금 상황 — 모아(SNS) 댓글]
 ${mine ? `${me.name || '상대'}(@${meHandle()})가 모아에 이 글을 올렸다:` : author.id === c.id ? `너는 네 모아(@${snsHandle(c)})에 이 글을 올렸다:` : `${author.name}(@${snsHandle(author)})이 모아에 이 글을 올렸다:`}
 "${p.text}"
 지금까지 달린 댓글:
 ${thread}
-방금 ${target === 'me' ? `${me.name || '상대'}가` : `${cmtAuthor({ who: target }).handle}가`} 댓글을 달았다. 여기에 답글을 단다.
+방금 ${target === 'me' ? `${me.name || '상대'}(사용자 본인)가` : `${characters.find(o => o.id === target)?.name || cmtAuthor({ who: target }).handle}가`} 댓글을 달았다: "${text}"
+→ 너는 지금 ${target === 'me' ? `${me.name || '사용자'}(사용자 본인)에게` : `${characters.find(o => o.id === target)?.name || '그 사람'}에게`} 답글을 단다. 반드시 이 사람에게 하는 말로 쓴다. 너와 이 사람의 관계(메신저 대화에서의 관계·호감도·호칭·말투)를 그대로 쓴다.${target === 'me' ? ` 댓글창의 다른 사람(특히 연적)에게 하는 말로 착각하지 않는다. 연적을 의식한 한마디를 섞는 건 괜찮지만, 말을 거는 대상은 어디까지나 ${me.name || '사용자'}(사용자 본인).` : ''}
 - 다른 사람들도 보는 공개 댓글이다. 1~2줄로 짧게. 사적인 얘기는 은근히만.
-- 기분·호감도·말투는 그대로 반영한다. 답글 내용만 쓴다.${rivalsHere.length ? `\n- 이 댓글창에는 연적 ${rivalsHere.join(', ')}도 있다. ${rivalRule()}` : ''}`;
+- 기분·호감도·말투는 그대로 반영한다. 답글 내용만 쓴다.${rivalsHere.length ? `\n- 이 댓글창에는 연적 ${rivalsHere.join(', ')}도 있다. ${rivalRule(rivalsHere.join('·'))}` : ''}`;
   const r = cleanCmt((await callAIRetry(buildSystem(c, { recent: [] }) + extra, [{ role: 'user', text: `${text}\n\n(연기 메모: 모아 공개 답글로, 1~2줄)` }], { maxTokens: 800 })).trim());
   return r;
 }
@@ -2956,7 +2998,7 @@ async function myPostComments(p) {
   const offs = [first, ...cands.slice(1).map(() => first + 10000 + Math.random() * (170000 - first))].sort((a, b) => a - b);
   const done = [];
   for (const [i, c] of cands.entries()) {
-    const prev = visibleCmts({ comments: p.comments.map(x => ({ ...x, ts: 0 })) }).map(x => `${cmtAuthor(x).handle}: ${x.text}`).join('\n');
+    const prev = p.comments.map(x => `- ${whoFor(c, x.who)}: ${x.text}`).join('\n');
     const rivals = p.comments.map(x => x.who).filter(id => id !== c.id && isRival(c, id)).map(id => characters.find(o => o.id === id)?.name).filter(Boolean);
     const others = [...new Set(p.comments.map(x => x.who))].filter(id => id !== 'me' && id !== c.id && !rivals.includes(characters.find(o => o.id === id)?.name)).map(id => { const o = characters.find(x => x.id === id), l = o && relOf(c, id); return o ? `${o.name}${l ? `(${l.type} · ${l.close})` : '(모르는 사람)'}` : ''; }).filter(Boolean);
     const extra = `\n\n[지금 상황 — 모아(SNS) 댓글]
@@ -2964,7 +3006,7 @@ ${me.name || '상대'}(@${meHandle()})가 방금 모아에 글을 올렸다:
 "${p.text}"
 ${prev ? `이미 달린 댓글:\n${prev}\n` : ''}이 글에 공개 댓글을 하나 단다.
 - 다른 사람들도 보는 공개 댓글이다. 1~2줄로 짧게. 너와 ${me.name || '상대'}의 관계·호감도·기분·말투를 그대로 반영한다(연인이면 은근한 애정 표시·질투, 서먹하면 짧게).
-- 이미 달린 댓글과 겹치지 않게. 댓글 내용만 쓴다.${others.length ? `\n- 댓글창의 다른 사람: ${others.join(', ')}.` : ''}${rivals.length ? `\n- 연적 ${rivals.join(', ')}이 이미 댓글을 달았다. ${rivalRule()}` : ''}`;
+- 이미 달린 댓글과 겹치지 않게. 댓글 내용만 쓴다.${others.length ? `\n- 댓글창의 다른 사람: ${others.join(', ')}.` : ''}${rivals.length ? `\n- 연적 ${rivals.join(', ')}이 이미 댓글을 달았다. ${rivalRule(rivals.join('·'))}` : ''}`;
     try {
       const r = cleanCmt((await callAIRetry(buildSystem(c, { recent: [] }) + extra, [{ role: 'user', text: `(모아에 ${me.name || '상대'}가 올린 글: "${p.text}")\n\n(연기 메모: 모아 공개 댓글로, 1~2줄)` }], { temp: 0.9, maxTokens: 800 })).trim());
       if (!r) continue;
@@ -3003,7 +3045,7 @@ async function autoComments(p) {
 ${o.style ? '[말투] ' + o.style.slice(0, 160) : ''}
 [${author.name}과의 관계] ${back.type || '아는 사이'} · ${back.close || '보통'} — ${TYPE_HINT[back.type] ? TYPE_HINT[back.type] + '. ' : ''}${CLOSE_HINT[back.close] || ''}${back.nick ? ` / 부르는 호칭: '${back.nick}'` : ''}${back.speech ? ` / 말투: ${back.speech}` : ''}
 [${author.name}의 글] ${p.text}${prev ? `\n[이미 달린 댓글]\n${prev}` : ''}
-규칙: 공개 댓글 1줄(길어야 2줄). 관계·친밀도에 맞게(친하면 장난·리액션, 사이 나쁘면 비꼼·견제, 어색하면 짧고 무난하게). 이미 달린 댓글과 겹치지 않게. 댓글 내용만 출력.${back.type?.startsWith('연적') ? '\n' + rivalRule() : ''}`;
+규칙: 공개 댓글 1줄(길어야 2줄). 관계·친밀도에 맞게(친하면 장난·리액션, 사이 나쁘면 비꼼·견제, 어색하면 짧고 무난하게). 이미 달린 댓글과 겹치지 않게. 댓글 내용만 출력.${back.type?.startsWith('연적') ? '\n' + rivalRule(author.name) : ''}`;
     try {
       const r = cleanCmt((await callAIRetry('너는 캐릭터가 되어 SNS(모아) 댓글을 쓰는 작가다. 댓글 내용만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.9, maxTokens: 600 })).trim());
       if (r) { t += (5 + Math.random() * 85) * 60000; p.comments = p.comments || []; p.comments.push({ id: uid(), who: o.id, text: r, ts: t }); await saveSns();
