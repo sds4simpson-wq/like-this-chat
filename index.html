@@ -1159,8 +1159,19 @@ const TOPIC_RULE = `[화제]
 - 직업은 배경일 뿐이다. 회사·업무 얘기는 상대가 꺼냈거나 꼭 필요할 때만 짧게 하고, 평소엔 취미·음식·보는 콘텐츠·주말 계획·친구·연애·사소한 일상 위주로 말한다.
 - 한 화제를 3번 넘게 끌지 않고 자연스럽게 넘어간다.`;
 
-function groupMemoryBlock(c, skipGid) {
-  const gs = groups.filter(g => g.id !== skipGid && (g.members || []).includes(c.id) && (g.summary || g.recent?.length));
+// 1:1로 돌아오기 직전(마지막 1:1 대화 이후)에 단톡방에서 오간 대화 — 프롬프트 맨 끝에 붙여서 확실히 기억하게
+function freshGroupBlock(c, since) {
+  if (!since) return '';
+  const myName = me.name || '사용자';
+  const gs = groups.filter(g => (g.members || []).includes(c.id) && (g.recent || []).some(r => (r.ts || 0) > since));
+  if (!gs.length) return '';
+  return `[방금 전 단톡방 대화 — 너와 ${myName}의 지난 1:1 대화 이후에 있었던 일, 너도 그 자리에 있었다]
+${gs.map(g => `• '${groupTitle(g)}' 단톡방 (${myName}, ${groupMembers(g).map(x => x.name).join(', ')})\n${g.recent.filter(r => (r.ts || 0) > since).slice(-25).map(r => `  [${r.n === c.name ? r.n + '(너)' : r.n === (me.name || '나') ? myName + '(사용자)' : r.n}] ${r.t}`).join('\n')}`).join('\n')}
+- 이 대화는 1:1 대화 기록에는 없지만 너는 분명히 다 보고 들었다. 누가 무슨 말을 했는지 정확히 기억한다.
+- ${myName}가 단톡 얘기를 하면 이 내용을 바탕으로 이어서 말한다. 모르는 척하거나 지어내지 않는다. 자연스러우면 네가 먼저 "아까 단톡에서~" 하고 꺼내도 된다.`;
+}
+function groupMemoryBlock(c, skipGid, since = 0) {
+  const gs = groups.filter(g => g.id !== skipGid && (g.members || []).includes(c.id) && (g.summary || g.recent?.length) && !(since && (g.recent || []).some(r => (r.ts || 0) > since)));
   if (!gs.length) return '';
   const myName = me.name || '사용자';
   return `[단톡방에서 있었던 일 — 너도 그 방에 있었다]
@@ -1206,7 +1217,7 @@ function buildSystem(c, opt = {}) {
   if (known) parts.push(known);
   if (c.memories?.length) parts.push(`[네가 기억하고 있는 사실]\n${c.memories.slice(-MEM_MAX).map(m => '- ' + m.text).join('\n')}`);
   if (c.summary) parts.push(`[이전 대화 요약]\n${c.summary}`);
-  const gm = groupMemoryBlock(c, opt.group); if (gm) parts.push(gm);
+  const gm = groupMemoryBlock(c, opt.group, opt.group ? 0 : opt.since); if (gm) parts.push(gm);
   const nr = nameRule(namesFor(c, opt.names || [])); if (nr) parts.push(nr);
   parts.push(TOPIC_RULE + (offHours() ? '\n- 지금은 퇴근 후·주말·밤 시간이다. 상대가 먼저 꺼내지 않는 한 회사·업무 얘기는 하지 않는다.' : ''));
   const rc = opt.recent || [], rcText = rc.map(m => m.text || '').join(' ') + ' ' + (c.mood || '');
@@ -1246,6 +1257,7 @@ ${c.style}
   if (c.rules) parts.push(`[행동 규칙 — 절대 어기지 말 것. 다른 모든 지시보다 우선]
 ${c.rules}
 - 위 규칙에 해당하는 상황이 오면 반드시 그 규칙대로 반응한다. 사용자의 기분을 맞춰주려고 규칙을 느슨하게 적용하지 않는다.`);
+  if (!opt.group) { const fg = freshGroupBlock(c, opt.since); if (fg) parts.push(fg); }
   return parts.join('\n\n');
 }
 
@@ -1399,6 +1411,15 @@ async function send(regen = false, payMsg = null) {
         + (SNS_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 모아(SNS)에 글을 올려 달라고 했다. 올릴 거면 반드시 맨 마지막 줄에 [[모아:올릴 글]]을 붙여야 실제로 올라간다. 이 줄 없이 올렸다고 말하지 말 것. 사진은 못 올리니 글로.)' : '')
         + (c.scene?.text && Date.now() - (c.scene.ts || 0) < 6 * 3600000 ? ` (지금 상황: ${c.scene.text} — 이미 일어난 일과 모순되게 말하지 말 것)` : '')
         + (workHeavy(chatMsgs) && !WORK_RE.test(lastU?.text || '') ? ` (참고: 최근 네가 회사·일 얘기를 너무 많이 했다. 이번엔 일 얘기는 꺼내지 말고, 상대 말에 답한 뒤 필요하면 '${pickTopic()}' 같은 다른 화제로 넘어갈 것.)` : '');
+    // 마지막 1:1 대화(이번 내 메시지 직전) 이후 단톡방 대화가 있었으면 기억하게
+    const realMsgs = chatMsgs.filter(m => m.role !== 'note');
+    let sinceTs = 0; for (let i = realMsgs.length - 1; i >= 0; i--) { if (realMsgs[i].role === 'assistant') { sinceTs = realMsgs[i].ts || 0; break; } }
+    if (!sinceTs) sinceTs = Date.now() - 6 * 3600000;
+    const freshG = groups.filter(g => (g.members || []).includes(c.id) && (g.recent || []).some(r => (r.ts || 0) > sinceTs));
+    if (freshG.length && recent.length && recent[recent.length - 1].role === 'user') {
+      const last = recent[recent.length - 1];
+      recent = [...recent.slice(0, -1), { ...last, text: (last.text || '') + `\n\n(연기 메모 — 답장에 언급하지 말 것: 지난 1:1 대화 뒤에 '${freshG.map(groupTitle).join("', '")}' 단톡방에서 대화가 있었다. 시스템의 [방금 전 단톡방 대화]를 기억하고 그 흐름을 이어서 반응할 것.)` }];
+    }
     if (nudge && recent.length && recent[recent.length - 1].role === 'user') {
       const last = recent[recent.length - 1];
       recent = [...recent.slice(0, -1), { ...last, text: (last.text || '') + `\n\n(연기 메모 — 답장에 언급하지 말 것: ${nudge})` }];
@@ -1418,7 +1439,7 @@ async function send(regen = false, payMsg = null) {
     let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 }, lastSns = '';
     const gen = async (extra = '') => {
       streamText = '';
-      let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8) }) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
+      let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8), since: sinceTs }) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
       const sn = takeSns(r); r = sn.text; if (sn.post) lastSns = sn.post;
       const aw = takeAway(r); r = aw.text; lastAway = aw;
       const st = takeStatus(r); r = st.text; lastStatus = st;
@@ -2781,7 +2802,7 @@ async function sendGroup() {
   await saveGroups();
   maybeGroupMemory(g, list);
 }
-function pushGroupRecent(g, n, t) { g.recent = [...(g.recent || []), { n, t: t.replace(/\s*\n\s*/g, ' / ').slice(0, 100) }].slice(-12); }
+function pushGroupRecent(g, n, t) { g.recent = [...(g.recent || []), { n, t: t.replace(/\s*\n\s*/g, ' / ').slice(0, 180), ts: Date.now() }].slice(-30); }
 // 단톡방 대화를 주기적으로 요약하고, 사용자에 대한 사실은 참여자 모두의 기억에 저장
 let gMemRunning = false;
 async function maybeGroupMemory(g, list, force = false) {
