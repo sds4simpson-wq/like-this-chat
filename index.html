@@ -1046,9 +1046,13 @@ function isClosingTurn(msgs) {
 }
 const SNS_RE = /\[\[?\s*(?:모아|MOA|SNS|에스엔에스|스레드)\s*(?:글|게시)?\s*[:：]\s*([^\]]+?)\s*\]\]?/i;
 const SNS_ASK_RE = /(모아에|모아\s*에다|모아\s*피드|모아\s*계정|moa|sns|에스엔에스|스레드|인스타|피드)[^\n]{0,30}(올려|올리|업로드|게시|써\s*줘|남겨)/i; // 사용자가 SNS에 올려 달라고 함
+// 캐릭터가 자기 메신저 상태메시지(상메)를 바꿈: [[상메:새 문구]]
+const STMSG_RE = /\[\[?\s*(?:상메|상태\s*메[시세]지)\s*[:：]\s*([^\]]*?)\s*\]\]?/;
+const STMSG_ASK_RE = /(상메|상태\s*메[시세]지|프로필\s*(?:문구|메[시세]지|한\s*줄))/;
+function takeStMsg(t) { const m = t.match(STMSG_RE); return { text: t.replace(STMSG_RE, '').trim(), msg: m ? m[1].replace(/^["'“”]+|["'“”]+$/g, '').trim().slice(0, 40) : null }; }
 function takeSns(t) { const m = t.match(SNS_RE); return { text: t.replace(SNS_RE, '').trim(), post: m ? m[1].split(/\s*\/\s*/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, 400) : '' }; }
 function liveText(t) {
-  t = t.replace(SNS_RE, '').replace(AWAY_RE, '').replace(STATUS_RE, '').replace(/\[\[[^\]]*$/, '').replace(/\[$/, ''); // 상태줄은 화면에 안 보이게
+  t = t.replace(SNS_RE, '').replace(STMSG_RE, '').replace(AWAY_RE, '').replace(STATUS_RE, '').replace(/\[\[[^\]]*$/, '').replace(/\[$/, ''); // 상태줄은 화면에 안 보이게
   if (/<\/think>/i.test(t)) t = t.split(/<\/think>/i).pop();
   else if (/<think>/i.test(t)) return '';
   t = t.replace(/<\/?think>/gi, '');
@@ -1505,7 +1509,8 @@ async function send(regen = false, payMsg = null) {
     const nudge = closing ? `대화 마무리: 상대가 대화를 끝내거나 나중에 연락하자고 했다. 캐릭터답게 짧은 인사 한마디로 끝낸다. 새 질문·새 화제·되묻기·대화 이어가기 금지.${styleMemo}`
       : isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
       : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
-        + (SNS_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 모아(SNS)에 글을 올려 달라고 했다. 올릴 거면 반드시 맨 마지막 줄에 [[모아:올릴 글]]을 붙여야 실제로 올라간다. 이 줄 없이 올렸다고 말하지 말 것. 사진은 못 올리니 글로.)' : '')
+        + (STMSG_ASK_RE.test(lastU?.text || '') ? ` (참고: 상대가 네 메신저 상태메시지(친구목록 프로필에 보이는 한 줄, 지금: "${c.statusMsg || c.tagline || '없음'}") 얘기를 했다. 이건 모아 글이 아니다. 바꿔 달라고 했고 바꿀 거라면 맨 마지막 줄에 [[상메:새 문구]](20자 안팎, 지우려면 [[상메:]])를 붙여야 실제로 바뀐다. 이 줄 없이 바꿨다고 말하지 말 것. [[모아:...]]는 붙이지 말 것.)` : '')
+        + (!STMSG_ASK_RE.test(lastU?.text || '') && SNS_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 모아(SNS)에 글을 올려 달라고 했다. 올릴 거면 반드시 맨 마지막 줄에 [[모아:올릴 글]]을 붙여야 실제로 올라간다. 이 줄 없이 올렸다고 말하지 말 것. 사진은 못 올리니 글로.)' : '')
         + (c.scene?.text && Date.now() - (c.scene.ts || 0) < 6 * 3600000 ? ` (지금 상황: ${c.scene.text} — 이미 일어난 일과 모순되게 말하지 말 것)` : '')
         + (workHeavy(chatMsgs) && !WORK_RE.test(lastU?.text || '') ? ` (참고: 최근 네가 회사·일 얘기를 너무 많이 했다. 이번엔 일 얘기는 꺼내지 말고, 상대 말에 답한 뒤 필요하면 '${pickTopic()}' 같은 다른 화제로 넘어갈 것.)` : '');
     // 마지막 1:1 대화(이번 내 메시지 직전) 이후 단톡방 대화가 있었으면 기억하게
@@ -1533,11 +1538,13 @@ async function send(regen = false, payMsg = null) {
 - 네가 볼일을 보러 가는 거라면(이따 연락하기로 했다면) 맨 마지막 줄에 [[복귀:분|할일:짧은 설명]] 을 붙인다. 그러면 나중에 네가 먼저 연락하게 된다.${callback ? `
 - 이번엔 상대가 '이따 연락해'라고 했다(또는 네 '이따 연락할게'에 동의했다). "응~ 이따 연락할게", "웅 끝나면 바로 톡할게!" 같은 한마디로만 답하고, 맨 마지막 줄에 반드시 [[복귀:분|할일:지금 하던 일]] 을 붙인다(분은 1~${settings.followMax || 30}, 하던 일에 맞게).` : ''}` : '';
     const bubbleRule = closeRule + (isCmd ? CMD_RULE : settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '');
-    let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 }, lastSns = '';
+    let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 }, lastSns = '', lastStMsg = null;
+    const askStMsg = STMSG_ASK_RE.test(lastU?.text || '');
     const gen = async (extra = '') => {
       streamText = '';
       let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8), since: sinceTs }) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
-      const sn = takeSns(r); r = sn.text; if (sn.post) lastSns = sn.post;
+      const sm = takeStMsg(r); r = sm.text; if (sm.msg !== null) lastStMsg = sm.msg;
+      const sn = takeSns(r); r = sn.text; if (sn.post && !askStMsg) lastSns = sn.post; // 상메 부탁인데 모아에 올리는 실수는 막음
       const aw = takeAway(r); r = aw.text; lastAway = aw;
       const st = takeStatus(r); r = st.text; lastStatus = st;
       if (!settings.allowActions) r = stripActions(r) || r;
@@ -1566,7 +1573,8 @@ async function send(regen = false, payMsg = null) {
     c.lastText = reply.replace(/\*[^*]*\*/g, '').trim().slice(0, 60); c.updatedAt = Date.now(); c.seenMyStatus = me.statusMsg || '';
     schedulePing(c);
     if (lastSns) postFromChat(c, lastSns);
-    else if (SNS_ASK_RE.test(lastU?.text || '') && /올렸|올릴게|올림|올려\s*놨|올려\s*둘게|업로드|게시했|올렸어|올렸지|ㅇㅋ|알겠|그래/.test(reply)) makePost(c, false, Date.now(), lastU.text);
+    if (lastStMsg !== null && lastStMsg !== (c.statusMsg || '')) { c.statusMsg = lastStMsg; c.statusDay = dayKey(Date.now()); await saveChars(); renderFriends?.(); toast(`💬 ${c.name}님이 상태메시지를 ${lastStMsg ? '바꿨어요: ' + lastStMsg : '지웠어요'}`, 3000); }
+    else if (!askStMsg && SNS_ASK_RE.test(lastU?.text || '') && /올렸|올릴게|올림|올려\s*놨|올려\s*둘게|업로드|게시했|올렸어|올렸지|ㅇㅋ|알겠|그래/.test(reply)) makePost(c, false, Date.now(), lastU.text);
     if (callback && !(lastAway.min > 0)) { // 태그를 빠뜨려도 대기는 걸어 둔다
       const recentBot = messages.filter(m => m.role === 'assistant').slice(-4).map(m => m.text).join(' ');
       const task = (recentBot.match(/(회의|미팅|샤워|씻|밥|운동|헬스|러닝|공부|수업|일|업무|운전|장\s*보|청소|빨래|요리|낮잠|외근|출근|퇴근|약속)/) || [])[1];
