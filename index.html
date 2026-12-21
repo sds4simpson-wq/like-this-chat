@@ -874,7 +874,10 @@ const splitDataURL = d => { const m = /^data:(.*?);base64,(.*)$/.exec(d); return
 
 /* ================= AI 호출 (제공사별) ================= */
 // msgs: [{role:'user'|'assistant', text, image}]
-async function callAI(system, msgs, { temp = settings.temp, maxTokens = 1024, onDelta = null } = {}) {
+// AI가 가끔 HTML 태그(</br> 등)를 글자로 섞어 보냄 → 줄바꿈으로 바꾸거나 지움
+const stripHtml = t => typeof t !== 'string' ? t : t.replace(/<\s*\/?\s*br\s*\/?\s*>/gi, '\n').replace(/<\/?(?:p|div|span|b|i|em|strong|u|s|font|small|big)(?:\s[^<>]*)?>/gi, '').replace(/&nbsp;/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
+async function callAI(...a) { return stripHtml(await callAIRaw(...a)); }
+async function callAIRaw(system, msgs, { temp = settings.temp, maxTokens = 1024, onDelta = null } = {}) {
   const p = settings.provider, key = settings.keys[p], model = settings.models[p];
   if (!key && p !== 'ollama') throw new Error('설정에서 API 키를 먼저 넣어주세요.');
   if (!model) throw new Error('설정에서 모델 이름을 골라주세요. ("목록 불러오기" 버튼)');
@@ -1319,7 +1322,7 @@ ${c.rules}
 
 /* ================= 렌더링 ================= */
 function avatarHTML(c) { return c?.avatar ? `<img src="${c.avatar}" alt="">` : esc((c?.name || '?').slice(0, 1)); }
-function fmtText(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<em>$1</em>').replace(/(^|\s)(@[가-힣A-Za-z0-9_]{2,12})/g, '$1<span class="mt">$2</span>'); }
+function fmtText(t) { return esc(t).replace(/&lt;\s*\/?\s*br\s*\/?\s*&gt;/gi, '').replace(/\*([^*\n]+)\*/g, '<em>$1</em>').replace(/(^|\s)(@[가-힣A-Za-z0-9_]{2,12})/g, '$1<span class="mt">$2</span>'); }
 
 function renderList() {
   const list = [...characters.filter(c => c.lastText || c.hasRoom || c.pinned), ...groups.map(g => ({ ...g, isGroup: true }))].sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
