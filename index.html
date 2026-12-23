@@ -1584,6 +1584,7 @@ async function send(regen = false, payMsg = null) {
       : isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
       : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
         + ((c.album || []).length && PHOTO_ASK_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 사진 얘기를 했다. 보내 줄 거면 [네 사진첩]에서 골라 맨 끝 줄에 [[사진:번호]]. 태그가 없으면 전송되지 않는다.)' : '')
+        + (!(c.album || []).length && PHOTO_ASK_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 사진·옷차림 얘기를 했다. 너는 지금 사진을 보낼 수 없다. "보냈어", "찍어서 보낼게"처럼 사진을 보낸 척하지 말고, 오늘 입은 옷을 말로 구체적으로 설명한다(계절·날씨·지금 상황에 맞게).)' : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 자기(${me.name || '사용자'}) 상태메시지 얘기를 했다. 그건 상대가 직접 바꾸는 거라 너는 못 바꾼다. 문구를 추천해 달라는 거면 추천만 한다. [[상메:]]·[[모아:]]는 붙이지 말 것.)` : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && !MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 네 메신저 상태메시지(친구목록 프로필에 보이는 한 줄, 지금: "${c.statusMsg || c.tagline || '없음'}") 얘기를 했다. 이건 모아 글이 아니다. 바꿔 달라고 했고 바꿀 거라면 맨 마지막 줄에 [[상메:새 문구]](20자 안팎, 지우려면 [[상메:]])를 붙여야 실제로 바뀐다. 이 줄 없이 바꿨다고 말하지 말 것. [[모아:...]]는 붙이지 말 것.)` : '')
         + (!STMSG_ASK_RE.test(lastU?.text || '') && SNS_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 모아(SNS)에 글을 올려 달라고 했다. 올릴 거면 반드시 맨 마지막 줄에 [[모아:올릴 글]]을 붙여야 실제로 올라간다. 이 줄 없이 올렸다고 말하지 말 것. 사진은 못 올리니 글로.)' : '')
