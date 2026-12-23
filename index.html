@@ -405,6 +405,16 @@ html.kbm .modal{padding-bottom:14px}
 .mc-tags button.on{border-color:#3b82f6;background:#eef4ff;color:#1d4ed8;font-weight:600}
 .mc-tags img,.mc-tags .mav{width:22px;height:22px;border-radius:50%;object-fit:cover;background:#ddd;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
 .ptext .mt,.ctx .mt{color:#3b82f6}
+.album-edit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}
+.album-edit .ae{position:relative;border-radius:10px;overflow:hidden;background:#f2f2f2}
+.album-edit .ae img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.album-edit .ae input{width:100%;border:0;border-top:1px solid #eee;font-size:12px;padding:5px 6px;border-radius:0;margin:0}
+.album-edit .ae .ax{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:22px;text-align:center}
+.album-edit .ae .sent{position:absolute;top:4px;left:4px;font-size:10px;background:rgba(0,0,0,.5);color:#fff;border-radius:6px;padding:1px 5px}
+.album-edit .add{aspect-ratio:1;border:1.5px dashed #ccc;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#999;font-size:12px;gap:2px}
+.album-edit .add b{font-size:26px;font-weight:300;line-height:1}
+.bubble img.cphoto{max-width:220px;border-radius:12px;display:block}
+.bubble.photo-only{padding:0!important;background:transparent!important;box-shadow:none!important;line-height:0;overflow:hidden;border-radius:12px}
 </style>
 </head>
 <body>
@@ -588,6 +598,10 @@ html.kbm .modal{padding-bottom:14px}
   <textarea id="cExamples" rows="3" placeholder="나: 오늘 힘들었어&#10;하린: 또? 일단 앉아. 뭐 마실래."></textarea>
   <label>상태메시지</label>
   <input id="cStatus" placeholder="프로필에 보이는 한 줄 (설정에서 켜면 하루 한 번 캐릭터가 알아서 바꿔요)">
+  <label>사진첩 <span style="font-weight:400;color:#999">(캐릭터가 보내 줄 수 있는 사진, 최대 20장)</span></label>
+  <div class="album-edit" id="albumEdit"></div>
+  <input type="file" id="albumFile" accept="image/*" multiple style="display:none">
+  <div class="hint">사진마다 짧은 설명을 붙이면(예: 카페 셀카, 운동복, 잠옷) 상황에 맞는 사진을 골라 보내요. "사진 줘", "셀카 보내줘" 하면 여기서만 골라요.</div>
   <label>채팅방 배경</label>
   <div class="bg-swatches" id="bgSwatches"></div>
   <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="bgPhotoBtn">사진으로 배경 설정</button><button class="btn" id="bgResetBtn">기본으로</button></div>
@@ -891,6 +905,41 @@ async function saveChars() { await DB.set('characters', characters); clearTimeou
 async function saveMsgs() { if (curGroupId) await DB.set('group:' + curGroupId, messages); else if (currentId) await DB.set('chat:' + currentId, messages); }
 
 /* ================= 이미지 축소 ================= */
+/* ===== 캐릭터 사진첩 ===== */
+const ALBUM_MAX = 20;
+let editAlbum = [];
+function syncAlbumCaps() { document.querySelectorAll('#albumEdit [data-cap]').forEach(i => { const p = editAlbum.find(x => x.id === i.dataset.cap); if (p) p.cap = i.value.trim().slice(0, 30); }); }
+function renderAlbumEdit() {
+  const el = document.getElementById('albumEdit'); if (!el) return;
+  el.innerHTML = editAlbum.map((p, i) => `<div class="ae"><img src="${p.src}">${p.sent ? `<span class="sent">보냄 ${p.sent}</span>` : ''}<button class="ax" data-adel="${p.id}">✕</button><input data-cap="${p.id}" value="${esc(p.cap || '')}" placeholder="${i + 1}번 설명"></div>`).join('')
+    + (editAlbum.length < ALBUM_MAX ? `<button class="add" id="albumAdd"><b>+</b>사진 추가</button>` : '');
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#albumAdd')) { syncAlbumCaps(); document.getElementById('albumFile').click(); }
+  const d = e.target.closest('[data-adel]'); if (d) { syncAlbumCaps(); editAlbum = editAlbum.filter(p => p.id !== d.dataset.adel); renderAlbumEdit(); }
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'albumFile') return;
+  const files = [...e.target.files].slice(0, ALBUM_MAX - editAlbum.length);
+  for (const f of files) { try { editAlbum.push({ id: uid(), src: await fileToDataURL(f, 900, 0.82), cap: '' }); } catch (err) { toast('사진을 불러오지 못했어요'); } }
+  e.target.value = ''; renderAlbumEdit();
+});
+const PHOTO_RE = /\[\[?\s*사진\s*[:：]\s*(\d{1,2})\s*\]\]?/g;
+const PHOTO_ASK_RE = /(사진|셀카|셀피|얼굴|인증\s*샷|인증|찍어|보여\s*줘|보여줘|보내\s*줘|pic|selfie)/i;
+function takePhotos(c, t) {
+  const ids = []; const album = c.album || [];
+  const text = t.replace(PHOTO_RE, (m, n) => { const p = album[+n - 1]; if (p && !ids.includes(p.id)) ids.push(p.id); return ''; }).trim();
+  return { text, ids: ids.slice(0, 2) };
+}
+const photoOf = (c, id) => (c?.album || []).find(p => p.id === id);
+function albumBlock(c) {
+  const album = c.album || []; if (!album.length) return '';
+  return `[네 사진첩 — 네 휴대폰에 있는 사진들]
+${album.map((p, i) => `${i + 1}번: ${p.cap || '사진'}${p.sent ? ` (이미 보낸 적 있음 ${p.sent}번)` : ''}`).join('\n')}
+- 상대가 사진·셀카를 달라고 하거나 보여 주고 싶은 자연스러운 상황이면, 답장 맨 끝 줄에 [[사진:번호]] 를 붙이면 그 사진이 실제로 전송된다(한 번에 최대 2장). 상황·설명에 맞는 걸 고르고, 보낸 적 없는 사진을 우선한다.
+- 이 목록에 있는 사진만 보낼 수 있다. 맞는 사진이 없으면 지어내지 말고 성격대로 둘러대거나("지금 쌩얼이라 안 돼 ㅋㅋ") 비슷한 걸 보낸다. 태그 없이 "보냈어"라고만 하지 않는다.
+- 사진을 보낼 때는 짧은 한마디만 곁들인다. 사진 내용을 길게 묘사하지 않는다.`;
+}
 function fileToDataURL(file, max = 1024, q = 0.85) {
   return new Promise((res, rej) => {
     const fr = new FileReader();
@@ -1067,7 +1116,7 @@ async function applyStMsg(c, msg) {
 function takeStMsg(t) { const m = t.match(STMSG_RE); return { text: t.replace(STMSG_RE, '').trim(), msg: m ? m[1].replace(/^["'“”]+|["'“”]+$/g, '').trim().slice(0, 40) : null }; }
 function takeSns(t) { const m = t.match(SNS_RE); return { text: t.replace(SNS_RE, '').trim(), post: m ? m[1].split(/\s*\/\s*/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, 400) : '' }; }
 function liveText(t) {
-  t = t.replace(SNS_RE, '').replace(STMSG_RE, '').replace(AWAY_RE, '').replace(STATUS_RE, '').replace(/\[\[[^\]]*$/, '').replace(/\[$/, ''); // 상태줄은 화면에 안 보이게
+  t = t.replace(SNS_RE, '').replace(STMSG_RE, '').replace(PHOTO_RE, '').replace(AWAY_RE, '').replace(STATUS_RE, '').replace(/\[\[[^\]]*$/, '').replace(/\[$/, ''); // 상태줄은 화면에 안 보이게
   if (/<\/think>/i.test(t)) t = t.split(/<\/think>/i).pop();
   else if (/<think>/i.test(t)) return '';
   t = t.replace(/<\/?think>/gi, '');
@@ -1315,7 +1364,7 @@ function buildSystem(c, opt = {}) {
   const myPosts = snsPosts.filter(p => p.cid === c.id && Date.now() - p.ts < 3 * 86400000).slice(-2);
   if (myPosts.length) parts.push(`[네가 최근 모아(@${snsHandle(c)})에 올린 글]\n${myPosts.map(p => `- ${fmtAgo(p.ts)} 전: ${p.text.replace(/\n/g, ' / ')}${p.liked ? ' (상대가 좋아요 누름)' : ''}${(p.comments || []).filter(x => x.who === 'me').slice(-1).map(x => ` (상대 댓글: "${x.text}")`).join('')}${visibleCmts(p).filter(x => x.who !== 'me' && x.who !== c.id).slice(-2).map(x => ` (${characters.find(o => o.id === x.who)?.name || '누군가'} 댓글: "${x.text}")`).join('')}`).join('\n')}\n- 상대가 모아(SNS) 얘기를 꺼내면 알고 있다. 네가 먼저 꺼내는 건 가끔만.`);
   if (c.banned) parts.push(`[금지 주제]\n${c.banned}\n이 주제는 먼저 꺼내지 않는다. 사용자가 꺼내면 캐릭터답게 자연스럽게 화제를 돌린다.`);
-  if (c.examples) parts.push(`[대화 예시 — 말투 참고용]\n${c.examples}`);
+  if (c.examples) parts.push(`[대화 예시 — 말투 참고용]\n${c.examples}\n- 위 예시의 어미·줄임말·ㅋㅋ/ㅎㅎ·이모티콘·말 길이·띄어쓰기 습관을 따라 한다. 예시 문장이나 그 속 사건·사람 이름을 그대로 다시 쓰지는 않는다(지금 대화에 맞는 새 문장으로).`);
   { const cy = yearOf(c), my = yearOf(me), cg = genderOf(c), mg = genderOf(me), myN = me.name || '사용자';
     const al = [];
     if (cy) al.push(`- 너: ${cy}년생(올해 생일이 지나면 만 ${THIS_YEAR() - cy}살)${cg ? ` · ${cg === 'F' ? '여자' : '남자'}` : ''}. 나이를 물으면 이대로 답하고, 학번·띠·학창시절 시기도 이에 맞춘다.`);
@@ -1372,7 +1421,7 @@ ${c.style}
   if (c.rules) parts.push(`[행동 규칙 — 절대 어기지 말 것. 다른 모든 지시보다 우선]
 ${c.rules}
 - 위 규칙에 해당하는 상황이 오면 반드시 그 규칙대로 반응한다. 사용자의 기분을 맞춰주려고 규칙을 느슨하게 적용하지 않는다.`);
-  if (!opt.group) { const fg = freshGroupBlock(c, opt.since); if (fg) parts.push(fg); }
+  if (!opt.group) { const ab = albumBlock(c); if (ab) parts.push(ab); const fg = freshGroupBlock(c, opt.since); if (fg) parts.push(fg); }
   return parts.join('\n\n');
 }
 
@@ -1399,6 +1448,12 @@ function renderList() {
 // 캐릭터 답장을 줄 단위 말풍선으로 (카톡처럼). 저장은 한 메시지 그대로.
 const splitLines = t => settings.splitBubbles ? t.split('\n').map(x => x.trim()).filter(Boolean) : [t];
 function botRows(m, i, c, grp = {}) {
+  if (m.photo) { // 캐릭터가 사진첩에서 보낸 사진
+    const p = photoOf(c, m.photo), inner = p ? `<img class="cphoto" src="${p.src}">` : '<span style="color:#999">(삭제된 사진)</span>';
+    const head = !grp.cont;
+    const bubble = !head ? `<div class="bubble photo-only" data-i="${i}">${inner}</div>` : `<div class="bcol"><div class="bname">${esc(c?.name || '')}</div><div class="bubble first photo-only" data-i="${i}">${inner}</div></div>`;
+    return `<div class="row bot${!head ? ' cont' : ''}">${!head ? '<div class="av-space"></div>' : `<div class="avatar profile-open" data-cid="${c?.id || ''}">${avatarHTML(c)}</div>`}${bubble}${grp.showTime !== false ? `<span class="meta">${fmtTime(m.ts)}</span>` : ''}</div>`;
+  }
   let lines = splitLines(m.text);
   let typing = false;
   if (revealing && revealing.index === i) { typing = revealing.count < lines.length; lines = lines.slice(0, revealing.count); }
@@ -1504,7 +1559,7 @@ async function send(regen = false, payMsg = null) {
   }, 600 + Math.random() * 1400));
   busy = true; renderMsgs(); saveMsgs();
   try {
-    let recent = chatOnly(messages).slice(-settings.ctx);
+    let recent = chatOnly(messages).slice(-settings.ctx).map(m => m.photo ? { ...m, text: `(네가 사진첩에서 '${photoOf(c, m.photo)?.cap || '사진'}' 사진을 보냈다)` } : m);
     { // 같은 시간대 단톡방 대화를 1:1 흐름 사이에 끼워 넣음 → 한 사람으로서 둘 다 기억
       const since = Math.max(recent[0]?.ts || 0, Date.now() - 6 * 3600000);
       const gev = await groupEventsFor(c, since);
@@ -1528,6 +1583,7 @@ async function send(regen = false, payMsg = null) {
     const nudge = closing ? `대화 마무리: 상대가 대화를 끝내거나 나중에 연락하자고 했다. 캐릭터답게 짧은 인사 한마디로 끝낸다. 새 질문·새 화제·되묻기·대화 이어가기 금지.${styleMemo}`
       : isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
       : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
+        + ((c.album || []).length && PHOTO_ASK_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 사진 얘기를 했다. 보내 줄 거면 [네 사진첩]에서 골라 맨 끝 줄에 [[사진:번호]]. 태그가 없으면 전송되지 않는다.)' : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 자기(${me.name || '사용자'}) 상태메시지 얘기를 했다. 그건 상대가 직접 바꾸는 거라 너는 못 바꾼다. 문구를 추천해 달라는 거면 추천만 한다. [[상메:]]·[[모아:]]는 붙이지 말 것.)` : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && !MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 네 메신저 상태메시지(친구목록 프로필에 보이는 한 줄, 지금: "${c.statusMsg || c.tagline || '없음'}") 얘기를 했다. 이건 모아 글이 아니다. 바꿔 달라고 했고 바꿀 거라면 맨 마지막 줄에 [[상메:새 문구]](20자 안팎, 지우려면 [[상메:]])를 붙여야 실제로 바뀐다. 이 줄 없이 바꿨다고 말하지 말 것. [[모아:...]]는 붙이지 말 것.)` : '')
         + (!STMSG_ASK_RE.test(lastU?.text || '') && SNS_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 모아(SNS)에 글을 올려 달라고 했다. 올릴 거면 반드시 맨 마지막 줄에 [[모아:올릴 글]]을 붙여야 실제로 올라간다. 이 줄 없이 올렸다고 말하지 말 것. 사진은 못 올리니 글로.)' : '')
@@ -1558,12 +1614,13 @@ async function send(regen = false, payMsg = null) {
 - 네가 볼일을 보러 가는 거라면(이따 연락하기로 했다면) 맨 마지막 줄에 [[복귀:분|할일:짧은 설명]] 을 붙인다. 그러면 나중에 네가 먼저 연락하게 된다.${callback ? `
 - 이번엔 상대가 '이따 연락해'라고 했다(또는 네 '이따 연락할게'에 동의했다). "응~ 이따 연락할게", "웅 끝나면 바로 톡할게!" 같은 한마디로만 답하고, 맨 마지막 줄에 반드시 [[복귀:분|할일:지금 하던 일]] 을 붙인다(분은 1~${settings.followMax || 30}, 하던 일에 맞게).` : ''}` : '';
     const bubbleRule = closeRule + (isCmd ? CMD_RULE : settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '');
-    let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 }, lastSns = '', lastStMsg = null;
+    let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 }, lastSns = '', lastStMsg = null, lastPhotos = [];
     const askStMsg = STMSG_ASK_RE.test(lastU?.text || '');
     const myStMsg = askStMsg && MY_STMSG_RE.test(lastU?.text || '');
     const gen = async (extra = '') => {
       streamText = '';
       let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8), since: sinceTs }) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
+      const ph = takePhotos(c, r); r = ph.text; lastPhotos = ph.ids;
       const sm = takeStMsg(r); r = sm.text; if (sm.msg !== null && !myStMsg && (askStMsg || (settings.autoStatus !== false && !c.autoOff?.status))) lastStMsg = sm.msg; // 부탁 없이 바꾸는 건 '상태메시지 자동 변경'이 켜진 캐릭터만
       const sn = takeSns(r); r = sn.text; if (sn.post && !askStMsg) lastSns = sn.post; // 상메 부탁인데 모아에 올리는 실수는 막음
       const aw = takeAway(r); r = aw.text; lastAway = aw;
@@ -1583,12 +1640,14 @@ async function send(regen = false, payMsg = null) {
     };
     let reply = await gen();
     await readTimer;
-    // 전부 겹치거나 따라 말하기만 했으면 한 번 다시 생성
-    if (!reply) reply = await gen('\n\n[주의] 바로 전과 같은 말을 반복했다. 완전히 다른 새 문장으로, 상대의 마지막 말에 직접 답해라.');
+    // 전부 겹치거나 따라 말하기만 했으면 한 번 다시 생성 (사진만 보낸 경우는 정상)
+    if (!reply && !lastPhotos.length) reply = await gen('\n\n[주의] 바로 전과 같은 말을 반복했다. 완전히 다른 새 문장으로, 상대의 마지막 말에 직접 답해라.');
     streamText = '';
-    if (!reply) throw new Error('같은 답장만 반복돼서 멈췄어요. 대화 내역을 지우거나 다른 모델을 써보세요.');
+    if (!reply && !lastPhotos.length) throw new Error('같은 답장만 반복돼서 멈췄어요. 대화 내역을 지우거나 다른 모델을 써보세요.');
     chatMsgs.forEach(m => { if (m.pay && !m.pay.received) m.pay.received = true; }); // 캐릭터가 송금 받음
-    chatMsgs.push({ role: 'assistant', text: reply, ts: Date.now() });
+    if (reply) chatMsgs.push({ role: 'assistant', text: reply, ts: Date.now() });
+    for (const pid of lastPhotos) { const p = photoOf(c, pid); if (!p) continue; p.sent = (p.sent || 0) + 1; chatMsgs.push({ role: 'assistant', text: '', photo: pid, ts: Date.now() + 1 }); }
+    if (!reply) reply = '사진을 보냈습니다.';
     const viewing = isViewing(chatId);
     if (!viewing) c.unread = (c.unread || 0) + splitLines(reply).length;
     c.lastText = reply.replace(/\*[^*]*\*/g, '').trim().slice(0, 60); c.updatedAt = Date.now(); c.seenMyStatus = me.statusMsg || '';
@@ -1988,6 +2047,7 @@ function openCharEditor(c) {
   $('#mCharTitle').textContent = c ? '캐릭터 편집' : '새 캐릭터';
   $('#cName').value = c?.name || ''; $('#cTagline').value = c?.tagline || '';
   $('#cBirth').value = c?.birthYear || ''; $('#cGender').value = c?.gender || '';
+  editAlbum = (c?.album || []).map(p => ({ ...p })); renderAlbumEdit();
   $('#cPersona').value = c?.persona || ''; $('#cStyle').value = c?.style || '';
   $('#cExamples').value = c?.examples || ''; $('#cGreeting').value = c?.greeting || '';
   $('#cRate').value = c?.rate || 1; $('#cPitch').value = c?.pitch || 1;
@@ -2078,7 +2138,8 @@ function openCropper(src, cb) { cropper.open(src, cb); }
 $('#cSave').onclick = async () => {
   const name = $('#cName').value.trim(); if (!name) return toast('이름을 입력해주세요');
   const by = +$('#cBirth').value;
-  const data = { name, birthYear: by >= 1900 && by <= 2015 ? by : null, gender: $('#cGender').value || '', tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
+  syncAlbumCaps();
+  const data = { name, album: editAlbum.slice(0, ALBUM_MAX), birthYear: by >= 1900 && by <= 2015 ? by : null, gender: $('#cGender').value || '', tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
     examples: $('#cExamples').value.trim(), greeting: $('#cGreeting').value.trim(), avatar: editAvatar, rate: +$('#cRate').value || 1, pitch: +$('#cPitch').value || 1,
     banned: $('#cBanned').value.trim(), rules: $('#cRules').value.trim(), statusMsg: $('#cStatus').value.trim(), bg: editBg, attitude: +$('#cAttitude').value, selfTalk: $('#cPing').checked, snsOn: $('#cSnsOn').checked, snsId: $('#cSnsId').value.trim().replace(/^@+/, '').replace(/\s+/g, '_').slice(0, 30), snsAvatar: editSnsAvatar, snsFollowers: $('#cSnsFollowers').value !== '' ? Math.max(0, Math.round(+$('#cSnsFollowers').value || 0)) : (editing?.snsFollowers ?? Math.round(150 + Math.random() ** 2 * 3000)), autoOff: { status: !$('#cAutoStatus').checked, follow: !$('#cAutoFollow').checked, mem: !$('#cAutoMem').checked }, detail: getDetailFields(),
     links: editLinks.filter((l, i, a) => l.id && l.id !== editing?.id && a.findIndex(x => x.id === l.id) === i).map(l => ({ id: l.id, type: l.type, close: l.close, nick: (l.nick || '').trim(), speech: l.speech || '', greet: (l.greet || '').trim() })),
@@ -2297,7 +2358,7 @@ const Sync = {
   key: null, meta: {}, dirty: new Set(), timer: null, busy: false, loaded: false, cloud: null, pulling: false,
   save() { localStorage.setItem('lt_sync', JSON.stringify(this.st)); },
 };
-const IMG_FIELDS = ['avatar', 'snsAvatar', 'bg'];
+const IMG_FIELDS = ['avatar', 'snsAvatar', 'bg', 'album'];
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64 = buf => { let s = '', a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0));
