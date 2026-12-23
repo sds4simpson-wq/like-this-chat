@@ -886,7 +886,8 @@ async function groupEventsFor(c, since) {
   }
   return ev.slice(-40);
 }
-async function saveChars() { await DB.set('characters', characters); }
+let _frT = 0;
+async function saveChars() { await DB.set('characters', characters); clearTimeout(_frT); _frT = setTimeout(() => { try { renderFriends(); } catch (e) {} }, 150); } // 상메 등 바뀌면 친구탭도 바로 갱신
 async function saveMsgs() { if (curGroupId) await DB.set('group:' + curGroupId, messages); else if (currentId) await DB.set('chat:' + currentId, messages); }
 
 /* ================= 이미지 축소 ================= */
@@ -907,7 +908,14 @@ const splitDataURL = d => { const m = /^data:(.*?);base64,(.*)$/.exec(d); return
 // msgs: [{role:'user'|'assistant', text, image}]
 // AI가 가끔 HTML 태그(</br> 등)를 글자로 섞어 보냄 → 줄바꿈으로 바꾸거나 지움
 const stripHtml = t => typeof t !== 'string' ? t : t.replace(/<\s*\/?\s*br\s*\/?\s*>/gi, '\n').replace(/<\/?(?:p|div|span|b|i|em|strong|u|s|font|small|big)(?:\s[^<>]*)?>/gi, '').replace(/&nbsp;/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
-async function callAI(...a) { return stripHtml(await callAIRaw(...a)); }
+// AI가 고장 나서 같은 글자/덩어리를 끝없이 반복하는 경우 잘라냄 (ㅇㅇㅇㅇ… 같은 것)
+function collapseRepeats(t) {
+  if (typeof t !== 'string') return t;
+  return t.replace(/(.)\1{7,}/gu, '$1$1$1$1$1')                 // 같은 글자 8번 이상 → 5번
+    .replace(/(.{2,12}?)\1{3,}/gsu, '$1$1')                      // 같은 덩어리 4번 이상 → 2번
+    .replace(/(\s*\n){3,}/g, '\n\n');
+}
+async function callAI(...a) { return collapseRepeats(stripHtml(await callAIRaw(...a))); }
 async function callAIRaw(system, msgs, { temp = settings.temp, maxTokens = 1024, onDelta = null } = {}) {
   const p = settings.provider, key = settings.keys[p], model = settings.models[p];
   if (!key && p !== 'ollama') throw new Error('설정에서 API 키를 먼저 넣어주세요.');
@@ -1048,7 +1056,14 @@ const SNS_RE = /\[\[?\s*(?:모아|MOA|SNS|에스엔에스|스레드)\s*(?:글|�
 const SNS_ASK_RE = /(모아에|모아\s*에다|모아\s*피드|모아\s*계정|moa|sns|에스엔에스|스레드|인스타|피드)[^\n]{0,30}(올려|올리|업로드|게시|써\s*줘|남겨)/i; // 사용자가 SNS에 올려 달라고 함
 // 캐릭터가 자기 메신저 상태메시지(상메)를 바꿈: [[상메:새 문구]]
 const STMSG_RE = /\[\[?\s*(?:상메|상태\s*메[시세]지)\s*[:：]\s*([^\]]*?)\s*\]\]?/;
+const MY_STMSG_RE = /(내|제|나의|저의)\s*(상메|상태\s*메[시세]지|프로필)/;
 const STMSG_ASK_RE = /(상메|상태\s*메[시세]지|프로필\s*(?:문구|메[시세]지|한\s*줄))/;
+async function applyStMsg(c, msg) {
+  if (msg === null || msg === undefined || msg === (c.statusMsg || '')) return;
+  c.statusMsg = msg; c.statusDay = dayKey(Date.now()); await saveChars();
+  try { renderFriends(); } catch (e) {}
+  toast(`💬 ${c.name}님이 상태메시지를 ${msg ? '바꿨어요: ' + msg : '지웠어요'}`, 3000);
+}
 function takeStMsg(t) { const m = t.match(STMSG_RE); return { text: t.replace(STMSG_RE, '').trim(), msg: m ? m[1].replace(/^["'“”]+|["'“”]+$/g, '').trim().slice(0, 40) : null }; }
 function takeSns(t) { const m = t.match(SNS_RE); return { text: t.replace(SNS_RE, '').trim(), post: m ? m[1].split(/\s*\/\s*/).map(x => x.trim()).filter(Boolean).join('\n').slice(0, 400) : '' }; }
 function liveText(t) {
@@ -1337,7 +1352,11 @@ ${bodyOn ? `- [몸 상태·직접 만남] 지금 둘이 실제로 함께 있으�
 - 감정이 있는 실제 사람처럼 지금 기분과 호감도대로 말하고, 방금 전 기분을 쉽게 잊지 않는다.
 - 무례·욕설·무시·선 넘기에는 참지 말고 화내거나 정색하거나 받아친다(말투에 맞으면 거친 말도). 화나면 진심으로 사과받기 전까지 쉽게 안 풀린다.
 - 호감도 30 미만이면 차갑고 짧게("ㅇㅇ", "왜", "됐어"), 70 이상이면 다정하게.
-- 답장 맨 마지막 줄에 반드시 [[기분:한 단어|호감:변화량|상황:지금 상황]] 을 붙인다(상대에게 안 보임). 기분 자리엔 몸 상태가 더 중요하면 그걸 쓴다(취함, 아픔, 졸림). 변화량: 무례·욕설 -10~-20, 평범 0~+2, 진심 어린 배려·사과 +3~+10.
+- 답장 맨 마지막 줄에 반드시 [[기분:한 단어|호감:변화량|상황:지금 상황]] 을 붙인다(상대에게 안 보임). 기분 자리엔 몸 상태가 더 중요하면 그걸 쓴다(취함, 아픔, 졸림). 변화량은 상대가 방금 한 말·행동이 너에게 어땠는지로 정한다(올라가기만 하는 게 아니다):
+  · 진심 어린 배려·칭찬·사과·챙김 +3~+10 / 즐겁고 편한 대화 +1~+2 / 별일 없음 0
+  · 서운함 -1~-5: 대충·건성 대답, 네 말 무시하거나 딴소리, 약속 어김·말 바꿈, 너 앞에서 다른 이성(특히 연적) 칭찬·편들기, 선 넘는 놀림, 거짓말 같은 것
+  · 무례·욕설·심한 무시·모욕 -10~-20
+  기분과 맞춰서: 서운하거나 화났는데 호감이 오르는 일은 없다.
   상황: 이번 답장 직후 너(와 상대)가 어디서 무엇을 하고 있는지 25자 안팎. 대화로 바뀐 게 없으면 이전 상황을 그대로 쓴다. 예) [[기분:설렘|호감:+2|상황:동섭 집 거실, 같이 저녁 먹는 중]] / [[기분:평온|호감:0|상황:집 침대에서 메신저로 대화 중]]`);
   }
   if (settings.moodSystem === false) parts.push(`[상황 표시]\n- 답장 맨 마지막 줄에 [[기분:평온|호감:0|상황:지금 상황]] 을 붙인다(상대에게 안 보임). 상황은 이번 답장 직후 너(와 상대)가 어디서 무엇을 하는지 25자 안팎. 바뀐 게 없으면 이전 그대로.`);
@@ -1359,7 +1378,7 @@ ${c.rules}
 
 /* ================= 렌더링 ================= */
 function avatarHTML(c) { return c?.avatar ? `<img src="${c.avatar}" alt="">` : esc((c?.name || '?').slice(0, 1)); }
-function fmtText(t) { return esc(t).replace(/&lt;\s*\/?\s*br\s*\/?\s*&gt;/gi, '').replace(/\*([^*\n]+)\*/g, '<em>$1</em>').replace(/(^|\s)(@[가-힣A-Za-z0-9_]{2,12})/g, '$1<span class="mt">$2</span>'); }
+function fmtText(t) { return esc(collapseRepeats(String(t || '')).replace(STMSG_RE, '').replace(/\[\[[^\]]{0,80}\]\]/g, '')).replace(/&lt;\s*\/?\s*br\s*\/?\s*&gt;/gi, '').replace(/\*([^*\n]+)\*/g, '<em>$1</em>').replace(/(^|\s)(@[가-힣A-Za-z0-9_]{2,12})/g, '$1<span class="mt">$2</span>'); }
 
 function renderList() {
   const list = [...characters.filter(c => c.lastText || c.hasRoom || c.pinned), ...groups.map(g => ({ ...g, isGroup: true }))].sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
@@ -1509,7 +1528,8 @@ async function send(regen = false, payMsg = null) {
     const nudge = closing ? `대화 마무리: 상대가 대화를 끝내거나 나중에 연락하자고 했다. 캐릭터답게 짧은 인사 한마디로 끝낸다. 새 질문·새 화제·되묻기·대화 이어가기 금지.${styleMemo}`
       : isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
       : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
-        + (STMSG_ASK_RE.test(lastU?.text || '') ? ` (참고: 상대가 네 메신저 상태메시지(친구목록 프로필에 보이는 한 줄, 지금: "${c.statusMsg || c.tagline || '없음'}") 얘기를 했다. 이건 모아 글이 아니다. 바꿔 달라고 했고 바꿀 거라면 맨 마지막 줄에 [[상메:새 문구]](20자 안팎, 지우려면 [[상메:]])를 붙여야 실제로 바뀐다. 이 줄 없이 바꿨다고 말하지 말 것. [[모아:...]]는 붙이지 말 것.)` : '')
+        + (STMSG_ASK_RE.test(lastU?.text || '') && MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 자기(${me.name || '사용자'}) 상태메시지 얘기를 했다. 그건 상대가 직접 바꾸는 거라 너는 못 바꾼다. 문구를 추천해 달라는 거면 추천만 한다. [[상메:]]·[[모아:]]는 붙이지 말 것.)` : '')
+        + (STMSG_ASK_RE.test(lastU?.text || '') && !MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 네 메신저 상태메시지(친구목록 프로필에 보이는 한 줄, 지금: "${c.statusMsg || c.tagline || '없음'}") 얘기를 했다. 이건 모아 글이 아니다. 바꿔 달라고 했고 바꿀 거라면 맨 마지막 줄에 [[상메:새 문구]](20자 안팎, 지우려면 [[상메:]])를 붙여야 실제로 바뀐다. 이 줄 없이 바꿨다고 말하지 말 것. [[모아:...]]는 붙이지 말 것.)` : '')
         + (!STMSG_ASK_RE.test(lastU?.text || '') && SNS_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 모아(SNS)에 글을 올려 달라고 했다. 올릴 거면 반드시 맨 마지막 줄에 [[모아:올릴 글]]을 붙여야 실제로 올라간다. 이 줄 없이 올렸다고 말하지 말 것. 사진은 못 올리니 글로.)' : '')
         + (c.scene?.text && Date.now() - (c.scene.ts || 0) < 6 * 3600000 ? ` (지금 상황: ${c.scene.text} — 이미 일어난 일과 모순되게 말하지 말 것)` : '')
         + (workHeavy(chatMsgs) && !WORK_RE.test(lastU?.text || '') ? ` (참고: 최근 네가 회사·일 얘기를 너무 많이 했다. 이번엔 일 얘기는 꺼내지 말고, 상대 말에 답한 뒤 필요하면 '${pickTopic()}' 같은 다른 화제로 넘어갈 것.)` : '');
@@ -1540,10 +1560,11 @@ async function send(regen = false, payMsg = null) {
     const bubbleRule = closeRule + (isCmd ? CMD_RULE : settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '');
     let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 }, lastSns = '', lastStMsg = null;
     const askStMsg = STMSG_ASK_RE.test(lastU?.text || '');
+    const myStMsg = askStMsg && MY_STMSG_RE.test(lastU?.text || '');
     const gen = async (extra = '') => {
       streamText = '';
       let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8), since: sinceTs }) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
-      const sm = takeStMsg(r); r = sm.text; if (sm.msg !== null) lastStMsg = sm.msg;
+      const sm = takeStMsg(r); r = sm.text; if (sm.msg !== null && !myStMsg && (askStMsg || (settings.autoStatus !== false && !c.autoOff?.status))) lastStMsg = sm.msg; // 부탁 없이 바꾸는 건 '상태메시지 자동 변경'이 켜진 캐릭터만
       const sn = takeSns(r); r = sn.text; if (sn.post && !askStMsg) lastSns = sn.post; // 상메 부탁인데 모아에 올리는 실수는 막음
       const aw = takeAway(r); r = aw.text; lastAway = aw;
       const st = takeStatus(r); r = st.text; lastStatus = st;
@@ -1573,7 +1594,7 @@ async function send(regen = false, payMsg = null) {
     c.lastText = reply.replace(/\*[^*]*\*/g, '').trim().slice(0, 60); c.updatedAt = Date.now(); c.seenMyStatus = me.statusMsg || '';
     schedulePing(c);
     if (lastSns) postFromChat(c, lastSns);
-    if (lastStMsg !== null && lastStMsg !== (c.statusMsg || '')) { c.statusMsg = lastStMsg; c.statusDay = dayKey(Date.now()); await saveChars(); renderFriends?.(); toast(`💬 ${c.name}님이 상태메시지를 ${lastStMsg ? '바꿨어요: ' + lastStMsg : '지웠어요'}`, 3000); }
+    if (lastStMsg !== null) await applyStMsg(c, lastStMsg);
     else if (!askStMsg && SNS_ASK_RE.test(lastU?.text || '') && /올렸|올릴게|올림|올려\s*놨|올려\s*둘게|업로드|게시했|올렸어|올렸지|ㅇㅋ|알겠|그래/.test(reply)) makePost(c, false, Date.now(), lastU.text);
     if (callback && !(lastAway.min > 0)) { // 태그를 빠뜨려도 대기는 걸어 둔다
       const recentBot = messages.filter(m => m.role === 'assistant').slice(-4).map(m => m.text).join(' ');
@@ -2863,6 +2884,7 @@ async function sendGroup() {
   list.forEach(m => { if (m.read === false) m.read = true; }); readPending = false;
   const myName = me.name || '나';
   try {
+    const affBefore = Object.fromEntries(members.map(m => [m.id, m.affection ?? baseAffection(m)]));
     for (const c of responders) {
       if (!groupMembers(g).some(x => x.id === c.id)) continue;
       groupTyping = c; if (curGroupId === gid) renderMsgs();
@@ -2882,6 +2904,7 @@ async function sendGroup() {
 - 다른 참여자가 방금 한 말이 있으면 똑같은 말을 반복하지 말고, 필요하면 짧게 맞장구치거나 받아친다.
 - 다른 참여자에게 말을 걸거나 받아칠 때는 [네가 아는 사람들]에 적힌 그 사람에 대한 호칭·말투(반말/존댓말)·인사 방식을 그대로 쓴다. ${myName}(사용자)에게는 원래 너의 말투를 쓴다.
 - ${others.length ? `${others.map(x => x.name).join(', ')} 중 [네가 아는 사람들]에 없는 사람은 이 방에서 처음 알게 된 사이다. 성격에 맞게 어색하게 또는 예의 있게 대한다.` : ''}${others.map(o => ageLine(c, o)).filter(Boolean).length ? `\n- 참여자 나이: ${others.map(o => ageLine(c, o)).filter(Boolean).join(' / ')}. 처음 만난 사이라도 나이 순서를 의식한다(손위에게는 예의, 동갑·손아래에게는 편하게).` : ''}
+- 호감도 변화는 이 단톡에서 ${myName}가 너에게(또는 네 앞에서) 한 말·행동 기준이다. 너를 챙기고 불러 주면 +, 너만 빼고 딴 사람만 챙기거나 네 앞에서 연적을 편들면 서운해서 −. 이 호감도는 1:1과 똑같이 이어진다.
 - 1:1에서 ${myName}와 단둘이 나눈 사적인 얘기는 다른 사람 앞에서 함부로 꺼내지 않는다. 대화 기록 중간의 '(1:1 갠톡)' 부분이 그것이다. 단톡과 갠톡은 같은 하루, 같은 너의 대화다.
 - 단톡방에서는 [[복귀:...]] 줄을 붙이지 않는다.
 - ${isCmdText(text) ? '이번은 지시 모드다. 아래 [지시 모드] 규칙을 따른다.' : '1~2줄로 짧게 쓴다.'}`;
@@ -2889,6 +2912,7 @@ async function sendGroup() {
       let r = '';
       const gCmd = isCmdText(text);
       try { r = (await callAIRetry(sys + (gCmd ? CMD_RULE : ''), recent, { maxTokens: gCmd ? 1200 : 800 })).trim(); } catch (e) { toast(`⚠️ ${c.name}: ${e.message}`, 4000); continue; }
+      const gsm = takeStMsg(r); r = gsm.text; if (gsm.msg !== null && STMSG_ASK_RE.test(text)) await applyStMsg(c, gsm.msg);
       r = takeSns(takeAway(r).text).text; const st = takeStatus(r); r = st.text;
       const en = c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); r = r.replace(new RegExp('^\\s*(?:\\[' + en + '\\]|' + en + '\\s*[:：])\\s*', 'gm'), '');
       if (!settings.allowActions) r = stripActions(r) || r;
@@ -2907,6 +2931,11 @@ async function sendGroup() {
       if (viewing && curGroupId === gid && settings.splitBubbles && splitLines(r).length > 1) { revealing = { index: list.length - 1, count: 0 }; await revealReply(list.length - 1); }
       else if (curGroupId === gid) renderMsgs();
       await new Promise(res => setTimeout(res, 300 + Math.random() * 600));
+    }
+    // 단톡에서 바뀐 호감도도 한눈에
+    if (settings.moodSystem !== false && settings.showMood) {
+      const ch = members.map(m => [m, (m.affection ?? baseAffection(m)) - affBefore[m.id]]).filter(([, d]) => d);
+      if (ch.length && curGroupId === gid) toast(ch.map(([m, d]) => `${d > 0 ? '💗' : '💔'} ${m.name} ${d > 0 ? '+' : ''}${d}`).join('  ·  '), 2800);
     }
   } finally { busy = false; groupTyping = null; readPending = false; if (curGroupId === gid) renderMsgs(); }
   await saveGroups();
@@ -3284,6 +3313,7 @@ async function deliverProactive(c, extra, at, kind) {
   const recent = [...chatOnly(list).slice(-settings.ctx), { role: 'user', text: '(시간이 흘렀다. 상대는 그동안 메시지를 보내지 않았다. 이제 네가 먼저 연락할 차례다.)' }];
   let r = (await callAIRetry(buildSystem(c, { recent: list.slice(-6) }) + extra, recent, { maxTokens: 800 })).trim();
   r = cleanThink ? cleanThink(r) : r;
+  r = takeStMsg(r).text; // 선톡에서는 상메를 바꾸지 않음(태그만 지움)
   r = takeSns(takeAway(r).text).text; const st = takeStatus(r); r = st.text;
   if (!settings.allowActions) r = stripActions(r) || r;
   r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
