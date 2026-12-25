@@ -415,6 +415,7 @@ html.kbm .modal{padding-bottom:14px}
 .album-edit .add b{font-size:26px;font-weight:300;line-height:1}
 .bubble img.cphoto{max-width:220px;border-radius:12px;display:block}
 .bubble.photo-only{padding:0!important;background:transparent!important;box-shadow:none!important;line-height:0;overflow:hidden;border-radius:12px}
+#btnMic{display:none!important}
 </style>
 </head>
 <body>
@@ -925,7 +926,10 @@ document.addEventListener('change', async e => {
   e.target.value = ''; renderAlbumEdit();
 });
 const PHOTO_RE = /\[\[?\s*사진\s*[:：]\s*(\d{1,2})\s*\]\]?/g;
-const PHOTO_ASK_RE = /(사진|셀카|셀피|얼굴|인증\s*샷|인증|찍어|보여\s*줘|보여줘|보내\s*줘|pic|selfie)/i;
+const PHOTO_ASK_RE = /(사진|셀카|셀피|얼굴|인증\s*샷|모습|옷|뭐\s*입었|pic|selfie)/i; // 사진·옷 얘기 (메모용)
+// 캐릭터의 사진을 '보내 달라'는 요청일 때만 실제 전송 허용 ("우리 사진 찍을까?", "내 사진 봐" 같은 건 제외)
+const PHOTO_REQ_RE = /((사진|셀카|셀피|인증\s*샷|얼굴|모습)[^?!.\n]{0,10}(보내|줘|줄래|주라|보여|올려\s*줘|찍어\s*(서\s*)?(보내|줘))|(보여\s*줘|보내\s*줘|보여\s*줄래|보내\s*줄래)[^?!.\n]{0,6}(사진|셀카|얼굴|모습)|(뭐\s*입었|옷\s*뭐)[^\n]{0,15}(보여|보내|사진|인증)|(pic|selfie)\s*(pls|please|plz)?)/i;
+const PHOTO_NOT_RE = /(같이|우리|둘이|함께)[^\n]{0,8}(사진|셀카)\s*(찍|남기)|(사진|셀카)\s*찍(을까|자|어\s*줄게|어줄게|었|어\s*봐)|(내|제|나의)\s*(사진|셀카)/;
 function takePhotos(c, t) {
   const ids = []; const album = c.album || [];
   const text = t.replace(PHOTO_RE, (m, n) => { const p = album[+n - 1]; if (p && !ids.includes(p.id)) ids.push(p.id); return ''; }).trim();
@@ -936,7 +940,7 @@ function albumBlock(c) {
   const album = c.album || []; if (!album.length) return '';
   return `[네 사진첩 — 네 휴대폰에 있는 사진들]
 ${album.map((p, i) => `${i + 1}번: ${p.cap || '사진'}${p.sent ? ` (이미 보낸 적 있음 ${p.sent}번)` : ''}`).join('\n')}
-- 상대가 사진·셀카를 달라고 하거나 보여 주고 싶은 자연스러운 상황이면, 답장 맨 끝 줄에 [[사진:번호]] 를 붙이면 그 사진이 실제로 전송된다(한 번에 최대 2장). 상황·설명에 맞는 걸 고르고, 보낸 적 없는 사진을 우선한다.
+- 상대가 네 사진·셀카를 보내 달라고 할 때만, 답장 맨 끝 줄에 [[사진:번호]] 를 붙이면 그 사진이 실제로 전송된다(한 번에 최대 2장). "우리 사진 찍을까?", "사진 찍어 줄게", "내 사진 봐"처럼 같이 찍거나 상대 사진 얘기는 보내는 상황이 아니다. 지금 같이 있는 상황이면 셀카를 보내지 않는다. 상황·설명에 맞는 걸 고르고, 보낸 적 없는 사진을 우선한다.
 - 이 목록에 있는 사진만 보낼 수 있다. 맞는 사진이 없으면 지어내지 말고 성격대로 둘러대거나("지금 쌩얼이라 안 돼 ㅋㅋ") 비슷한 걸 보낸다. 태그 없이 "보냈어"라고만 하지 않는다.
 - 사진을 보낼 때는 짧은 한마디만 곁들인다. 사진 내용을 길게 묘사하지 않는다.`;
 }
@@ -1583,8 +1587,9 @@ async function send(regen = false, payMsg = null) {
     const nudge = closing ? `대화 마무리: 상대가 대화를 끝내거나 나중에 연락하자고 했다. 캐릭터답게 짧은 인사 한마디로 끝낸다. 새 질문·새 화제·되묻기·대화 이어가기 금지.${styleMemo}`
       : isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
       : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
-        + ((c.album || []).length && PHOTO_ASK_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 사진 얘기를 했다. 보내 줄 거면 [네 사진첩]에서 골라 맨 끝 줄에 [[사진:번호]]. 태그가 없으면 전송되지 않는다.)' : '')
-        + (!(c.album || []).length && PHOTO_ASK_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 사진·옷차림 얘기를 했다. 너는 지금 사진을 보낼 수 없다. "보냈어", "찍어서 보낼게"처럼 사진을 보낸 척하지 말고, 오늘 입은 옷을 말로 구체적으로 설명한다(계절·날씨·지금 상황에 맞게).)' : '')
+        + ((c.album || []).length && PHOTO_REQ_RE.test(lastU?.text || '') && !PHOTO_NOT_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 네 사진을 보내 달라고 했다. 보내 줄 거면 [네 사진첩]에서 지금 상황·계절에 맞는 걸 골라 맨 끝 줄에 [[사진:번호]]. 태그가 없으면 전송되지 않는다.)' : '')
+        + (PHOTO_NOT_RE.test(lastU?.text || '') ? ' (참고: 이건 네 사진을 보내 달라는 말이 아니다. 같이 사진을 찍자거나 상대가 찍는/찍은 사진 얘기다. 사진첩 사진은 보내지 말고, 같이 있는 상황이면 사진 찍는 모습을 말과 행동으로 자연스럽게 반응한다.)' : '')
+        + (!(c.album || []).length && PHOTO_ASK_RE.test(lastU?.text || '') && !PHOTO_NOT_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 사진·옷차림 얘기를 했다. 너는 지금 사진을 보낼 수 없다. "보냈어", "찍어서 보낼게"처럼 사진을 보낸 척하지 말고, 오늘 입은 옷을 말로 구체적으로 설명한다(계절·날씨·지금 상황에 맞게).)' : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 자기(${me.name || '사용자'}) 상태메시지 얘기를 했다. 그건 상대가 직접 바꾸는 거라 너는 못 바꾼다. 문구를 추천해 달라는 거면 추천만 한다. [[상메:]]·[[모아:]]는 붙이지 말 것.)` : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && !MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 네 메신저 상태메시지(친구목록 프로필에 보이는 한 줄, 지금: "${c.statusMsg || c.tagline || '없음'}") 얘기를 했다. 이건 모아 글이 아니다. 바꿔 달라고 했고 바꿀 거라면 맨 마지막 줄에 [[상메:새 문구]](20자 안팎, 지우려면 [[상메:]])를 붙여야 실제로 바뀐다. 이 줄 없이 바꿨다고 말하지 말 것. [[모아:...]]는 붙이지 말 것.)` : '')
         + (!STMSG_ASK_RE.test(lastU?.text || '') && SNS_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 모아(SNS)에 글을 올려 달라고 했다. 올릴 거면 반드시 맨 마지막 줄에 [[모아:올릴 글]]을 붙여야 실제로 올라간다. 이 줄 없이 올렸다고 말하지 말 것. 사진은 못 올리니 글로.)' : '')
@@ -1616,12 +1621,13 @@ async function send(regen = false, payMsg = null) {
 - 이번엔 상대가 '이따 연락해'라고 했다(또는 네 '이따 연락할게'에 동의했다). "응~ 이따 연락할게", "웅 끝나면 바로 톡할게!" 같은 한마디로만 답하고, 맨 마지막 줄에 반드시 [[복귀:분|할일:지금 하던 일]] 을 붙인다(분은 1~${settings.followMax || 30}, 하던 일에 맞게).` : ''}` : '';
     const bubbleRule = closeRule + (isCmd ? CMD_RULE : settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '');
     let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 }, lastSns = '', lastStMsg = null, lastPhotos = [];
+    const photoReq = PHOTO_REQ_RE.test(lastU?.text || '') && !PHOTO_NOT_RE.test(lastU?.text || '');
     const askStMsg = STMSG_ASK_RE.test(lastU?.text || '');
     const myStMsg = askStMsg && MY_STMSG_RE.test(lastU?.text || '');
     const gen = async (extra = '') => {
       streamText = '';
       let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8), since: sinceTs }) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
-      const ph = takePhotos(c, r); r = ph.text; lastPhotos = ph.ids;
+      const ph = takePhotos(c, r); r = ph.text; lastPhotos = photoReq ? ph.ids : []; // 보내 달라는 요청이 아니면 사진은 안 보냄
       const sm = takeStMsg(r); r = sm.text; if (sm.msg !== null && !myStMsg && (askStMsg || (settings.autoStatus !== false && !c.autoOff?.status))) lastStMsg = sm.msg; // 부탁 없이 바꾸는 건 '상태메시지 자동 변경'이 켜진 캐릭터만
       const sn = takeSns(r); r = sn.text; if (sn.post && !askStMsg) lastSns = sn.post; // 상메 부탁인데 모아에 올리는 실수는 막음
       const aw = takeAway(r); r = aw.text; lastAway = aw;
