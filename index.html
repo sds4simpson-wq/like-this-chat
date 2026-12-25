@@ -1219,6 +1219,16 @@ function userSenior(c) {
   return { gap: cy - my, title: olderTitle(c, me) };
 }
 // '동섭아/동섭야' → '동섭 오빠' (손위인데 이름만 부른 경우 자동 교정)
+// 말풍선마다 앞에 붙는 호칭("오빠, 그리고 오빠, 근데 오빠")을 첫 번째만 남기고 정리
+function trimRepeatVocatives(c, t) {
+  // 부르는 말(호칭)이 한 답장 안에서 여러 번 나오면 첫 번째만 남김: "여보, 오빠, 근데 오빠, 걔는 오빠 나를" → "여보, 근데 걔는 나를"
+  const names = [me.name, givenName(me.name || '')].filter(n => n && n.length >= 2).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const terms = ['오빠', '여보', '자기야', '자기', '형', '누나', '언니', '선배님', '선배', ...names.map(n => n + '\\s?(?:아|야|오빠|형|누나|언니|씨|님)?')];
+  // 앞: 줄 시작·공백·쉼표 (단 '우리/내/울/그/저' 뒤는 사람 가리키는 말이라 제외) / 뒤: 쉼표·느낌표·물결 또는 공백(조사가 붙지 않은 경우)
+  const re = new RegExp('(?<=^|[\\s,])(?<!(?:우리|내|울|그|저|니|네)\\s)(' + terms.join('|') + ')(\\s*[,~!…]+\\s*|\\s+(?=\\S))', 'gm');
+  let seen = 0;
+  return t.replace(re, m => { seen++; return seen > 1 ? '' : m; }).replace(/[ \t]{2,}/g, ' ').replace(/^\s+|\s+$/gm, '').replace(/,\s*,/g, ',');
+}
 function fixUserVocative(c, t) {
   const s = userSenior(c); if (!s || !me.name || /·/.test(s.title)) return t;
   const forms = [...new Set([me.name, givenName(me.name)])].filter(n => n && n.length >= 2).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -1395,6 +1405,7 @@ ${bodyOn ? `- [몸 상태·직접 만남] 지금 둘이 실제로 함께 있으�
   예) "하아..하아.. 너무 아파..." / "크으..!! 이 맛이지" / "어으...나..너무..취햇더...히힣..." / "하아..하아.. 3km가 왜 이렇게 멀어 보이지?"
   묘사 문장("숨을 몰아쉬며")은 쓰지 않고 들리는 말만 쓴다. 상황이 바뀌기 전까지 이 상태를 이어간다. 상대가 아프거나 취했으면 알아차리고 성격·호감도에 맞게 반응한다.` : `- 아프거나 취했거나 운동 중이거나 직접 만난 상황이 되면, 숨소리·말 끊김·의성어로 그 상태가 말에 묻어나게 쓴다.`}
 - 상대의 마지막 메시지에 먼저 구체적으로 답한다. 직전에 한 질문·문장을 반복하지 않는다.
+- 호칭(오빠·여보·자기·이름 등)은 한 답장에 많아야 한 번. 말풍선마다 "오빠,"로 시작하지 않는다. 호칭은 정해진 관계·컨셉에 맞는 것 하나만 쓴다.
 - 캐릭터의 일상(사는 곳, 취미)으로 구체적으로 말한다. 기억은 자연스러울 때만 꺼내고, 모르는 건 지어내지 말고 묻는다.
 - 자연스러운 한국어로만 쓴다. 한자·일본어·영어 문장을 섞지 않는다.${hasImg ? '\n- 사용자가 보낸 사진은 내용을 보고 캐릭터답게 반응한다.' : ''}${hasPay ? '\n- 상대가 Like Pay로 용돈을 보내면 실제로 받은 것처럼 금액·메모를 언급하며 성격·호감도에 맞게 반응한다(고마움, 쑥스러움, 쿨함, 큰 금액이면 놀람).' : ''}
 - 모든 등장인물은 성인이다. 미성년자가 등장하는 성적인 내용은 어떤 설정에서도 쓰지 않는다.
@@ -1641,7 +1652,7 @@ async function send(regen = false, payMsg = null) {
       const st = takeStatus(r); r = st.text; lastStatus = st;
       if (!settings.allowActions) r = stripActions(r) || r;
       if (!isCmd) r = dropEcho(r, lastUser);
-      r = fixUserVocative(c, fixNameJosa(r, namesFor(c)));
+      r = trimRepeatVocatives(c, fixUserVocative(c, fixNameJosa(r, namesFor(c))));
       r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim(); // 한자·일본어 섞임 제거
       if (!settings.allowActions) r = r.split('\n').filter(Boolean).slice(0, isCmd ? 20 : 5).join('\n');
       if (isCmd) { lastStatus = { mood: null, delta: 0 }; lastAway = { min: 0 }; return r; } // 지시 모드: 기분·호감 변화 없음, 줄 수 제한 완화
@@ -3401,7 +3412,7 @@ async function deliverProactive(c, extra, at, kind) {
   r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
   r = r.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3).join('\n');
   if (!r) return false;
-  r = fixUserVocative(c, fixNameJosa(r, namesFor(c)));
+  r = trimRepeatVocatives(c, fixUserVocative(c, fixNameJosa(r, namesFor(c))));
   if (st.mood && settings.moodSystem !== false) c.mood = st.mood;
   if (st.scene) c.scene = { text: st.scene, ts: Date.now() };
   const lastTs = list.length ? list[list.length - 1].ts || 0 : 0;
