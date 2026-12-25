@@ -925,6 +925,7 @@ document.addEventListener('change', async e => {
   for (const f of files) { try { editAlbum.push({ id: uid(), src: await fileToDataURL(f, 900, 0.82), cap: '' }); } catch (err) { toast('사진을 불러오지 못했어요'); } }
   e.target.value = ''; renderAlbumEdit();
 });
+const EXPLAIN_RE = /(설명|알려\s*(줘|줄래|주라|봐)|가르쳐|자세히|자세하게|길게|구체적으로|풀어서|정리해|어떻게\s*(해|하는|하면|돼|되는|된)|왜\s*그런\s*(지|거야|건지)|무슨\s*(뜻|의미)|뭐가\s*달라|차이가?\s*뭐|방법\s*(좀|이|은|알)|추천해\s*줘|어떤\s*게\s*좋)/;
 const PHOTO_RE = /\[\[?\s*사진\s*[:：]\s*(\d{1,2})\s*\]\]?/g;
 const PHOTO_ASK_RE = /(사진|셀카|셀피|얼굴|인증\s*샷|모습|옷|뭐\s*입었|pic|selfie)/i; // 사진·옷 얘기 (메모용)
 // 캐릭터의 사진을 '보내 달라'는 요청일 때만 실제 전송 허용 ("우리 사진 찍을까?", "내 사진 봐" 같은 건 제외)
@@ -1612,21 +1613,27 @@ async function send(regen = false, payMsg = null) {
     const lastUser = [...messages].reverse().find(m => m.role === 'user')?.text || '';
     // 이번 답장의 말풍선 개수를 랜덤으로 (1개 35% · 2개 40% · 3개 25%)
     const roll = Math.random();
-    const target = closing ? 1 : roll < 0.35 ? 1 : roll < 0.75 ? 2 : 3;
+    // 설명해 달라는 말이면 길고 자세하게 (말풍선 3~4개, 한 풍선에 여러 문장)
+    const explain = !closing && !isCmd && EXPLAIN_RE.test(lastUser);
+    const target = closing ? 1 : explain ? (roll < 0.5 ? 3 : 4) : roll < 0.35 ? 1 : roll < 0.75 ? 2 : 3;
     const closeRule = closing ? `\n\n[대화 마무리 — 이번 답장에만 적용, 다른 지시보다 우선]
 상대가 대화를 마무리하려 하거나(작별 인사, 나중에 연락하자, 잘 자 등) 네가 '이따 연락할게'라고 한 데 상대가 동의했다.
 - 짧은 인사 한 말풍선으로 대화를 끝낸다. 예) "응 이따 연락할게~", "웅 잘 자 🌙", "고마워 이따 봐!"
 - 새 질문, 새 화제, 되묻기, "근데~"로 대화를 이어가는 것 모두 금지.
 - 네가 볼일을 보러 가는 거라면(이따 연락하기로 했다면) 맨 마지막 줄에 [[복귀:분|할일:짧은 설명]] 을 붙인다. 그러면 나중에 네가 먼저 연락하게 된다.${callback ? `
 - 이번엔 상대가 '이따 연락해'라고 했다(또는 네 '이따 연락할게'에 동의했다). "응~ 이따 연락할게", "웅 끝나면 바로 톡할게!" 같은 한마디로만 답하고, 맨 마지막 줄에 반드시 [[복귀:분|할일:지금 하던 일]] 을 붙인다(분은 1~${settings.followMax || 30}, 하던 일에 맞게).` : ''}` : '';
-    const bubbleRule = closeRule + (isCmd ? CMD_RULE : settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}` : '');
+    const explainRule = explain ? `\n\n[이번 답장 — 설명 모드, 다른 '짧게' 지시보다 우선]
+상대가 설명·방법·이유를 자세히 듣고 싶어 한다. 짧게 끊지 말고 충분히 풀어서 말한다.
+- 캐릭터 말투·성격·호칭은 그대로 유지한 채로, 핵심 → 이유나 구체적인 예시 → 한 줄 정리(또는 되물음) 순서로.
+- 전체 6~12문장 정도. 아는 범위에서 정확하게, 모르면 아는 척하지 않는다.` : '';
+    const bubbleRule = closeRule + explainRule + (isCmd ? CMD_RULE : settings.splitBubbles ? `\n\n[이번 답장 형식] 메신저 말풍선 ${target}개로 보낸다. 즉 정확히 ${target}줄로 쓰고, 줄마다 한 말풍선이다.${target === 1 ? ' 짧게 한 줄만.' : ''}${explain ? ' 설명이니까 한 말풍선(한 줄)에 2~4문장씩 넣어도 된다.' : ''}` : '');
     let lastStatus = { mood: null, delta: 0 }, lastAway = { min: 0 }, lastSns = '', lastStMsg = null, lastPhotos = [];
     const photoReq = PHOTO_REQ_RE.test(lastU?.text || '') && !PHOTO_NOT_RE.test(lastU?.text || '');
     const askStMsg = STMSG_ASK_RE.test(lastU?.text || '');
     const myStMsg = askStMsg && MY_STMSG_RE.test(lastU?.text || '');
     const gen = async (extra = '') => {
       streamText = '';
-      let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8), since: sinceTs }) + bubbleRule + extra, recent, { onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
+      let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8), since: sinceTs }) + bubbleRule + extra, recent, { maxTokens: explain ? 1800 : 1024, onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
       const ph = takePhotos(c, r); r = ph.text; lastPhotos = photoReq ? ph.ids : []; // 보내 달라는 요청이 아니면 사진은 안 보냄
       const sm = takeStMsg(r); r = sm.text; if (sm.msg !== null && !myStMsg && (askStMsg || (settings.autoStatus !== false && !c.autoOff?.status))) lastStMsg = sm.msg; // 부탁 없이 바꾸는 건 '상태메시지 자동 변경'이 켜진 캐릭터만
       const sn = takeSns(r); r = sn.text; if (sn.post && !askStMsg) lastSns = sn.post; // 상메 부탁인데 모아에 올리는 실수는 막음
@@ -1711,6 +1718,14 @@ function transcript(list, c) {
 
 const MEM_MAX = 60, MEM_TARGET = 40;
 // 기억이 MEM_MAX를 넘으면 비슷한 건 합치고 사소하거나 지난 건 정리해서 MEM_TARGET개 안쪽으로 (요청 1회)
+// AI가 준 목록 읽기: JSON 배열이 잘려도(답이 너무 길 때) 완성된 항목은 살리고, JSON이 아니면 줄 단위로 읽음
+function parseStrList(out) {
+  out = String(out || '');
+  try { const m = out.match(/\[[\s\S]*\]/); if (m) { const a = JSON.parse(m[0]); if (Array.isArray(a)) return a.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()); } } catch (e) {}
+  const start = out.indexOf('[');
+  if (start >= 0) { const got = [...out.slice(start).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(m => { try { return JSON.parse('"' + m[1] + '"'); } catch (e) { return m[1]; } }).map(x => x.trim()).filter(Boolean); if (got.length) return got; }
+  return out.split('\n').map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/^["']|["'],?$/g, '').trim()).filter(l => l.length > 3 && !/^```|^\[|^\]/.test(l));
+}
 async function consolidateMemories(c, manual = false) {
   const list = c.memories || [];
   if (!manual && list.length <= MEM_MAX) return false;
@@ -1725,15 +1740,14 @@ async function consolidateMemories(c, manual = false) {
 [기억 목록]
 ${list.map((m, i) => `${i + 1}. ${m.text}`).join('\n')}`;
   try {
-    const out = await callAI('너는 기억 목록을 정리하는 도우미다. JSON만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.2, maxTokens: 2500 });
-    const m = out.match(/\[[\s\S]*\]/); let arr = JSON.parse(m ? m[0] : '[]');
-    arr = arr.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()).slice(0, MEM_TARGET + 5);
-    if (arr.length < Math.min(10, Math.floor(list.length / 3))) throw new Error('결과가 너무 적음'); // 이상하면 원본 유지
+    const out = await callAIRetry('너는 기억 목록을 정리하는 도우미다. JSON만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.2, maxTokens: 6000 });
+    let arr = parseStrList(out).slice(0, MEM_TARGET + 5);
+    if (arr.length < Math.min(6, Math.floor(list.length / 4))) throw new Error(`정리 결과가 너무 적게 나왔어요(${arr.length}개)`); // 이상하면 원본 유지
     c.memories = arr.map(t => ({ id: uid(), text: t, ts: Date.now() }));
     await saveChars();
     if (manual) toast(`기억 ${list.length}개 → ${arr.length}개로 정리했어요`);
     return true;
-  } catch (e) { console.warn('consolidate', e); if (manual) toast('⚠️ 기억을 정리하지 못했어요 (원래대로 둘게요)'); return false; }
+  } catch (e) { console.warn('consolidate', e); if (manual) toast(`⚠️ 기억 정리 실패 — 기억은 하나도 안 지우고 원래대로 뒀어요. (${e.message || '응답 오류'}) 한 번 더 눌러 보세요`, 5000); return false; }
 }
 
 async function extractMemories(c, manual = false) {
@@ -1753,7 +1767,7 @@ ${existing}
 ${transcript(recent, c)}`;
   const out = await callAI('너는 대화 기록에서 기억할 정보를 정리하는 도우미다. JSON만 출력한다.', [{ role: 'user', text: prompt }], { temp: 0.2, maxTokens: 600 });
   const m = out.match(/\[[\s\S]*\]/); let arr = [];
-  try { arr = JSON.parse(m ? m[0] : '[]'); } catch { arr = []; }
+  arr = !out.includes('[') || /^\s*\[\s*\]\s*$/.test((m && m[0]) || '') ? [] : parseStrList(out); void m;
   arr = arr.filter(x => typeof x === 'string' && x.trim());
   if (arr.length) {
     c.memories = [...(c.memories || []), ...arr.map(t => ({ id: uid(), text: t.trim(), ts: Date.now() }))];
@@ -2975,17 +2989,17 @@ async function sendGroup() {
 - 호감도 변화는 이 단톡에서 ${myName}가 너에게(또는 네 앞에서) 한 말·행동 기준이다. 너를 챙기고 불러 주면 +, 너만 빼고 딴 사람만 챙기거나 네 앞에서 연적을 편들면 서운해서 −. 이 호감도는 1:1과 똑같이 이어진다.
 - 1:1에서 ${myName}와 단둘이 나눈 사적인 얘기는 다른 사람 앞에서 함부로 꺼내지 않는다. 대화 기록 중간의 '(1:1 갠톡)' 부분이 그것이다. 단톡과 갠톡은 같은 하루, 같은 너의 대화다.
 - 단톡방에서는 [[복귀:...]] 줄을 붙이지 않는다.
-- ${isCmdText(text) ? '이번은 지시 모드다. 아래 [지시 모드] 규칙을 따른다.' : '1~2줄로 짧게 쓴다.'}`;
+- ${isCmdText(text) ? '이번은 지시 모드다. 아래 [지시 모드] 규칙을 따른다.' : EXPLAIN_RE.test(text) && called.length <= 2 ? `${myName}가 설명을 듣고 싶어 한다. 짧게 끊지 말고 네 말투 그대로 핵심·이유·예시까지 4~8문장으로 충분히 풀어서 말한다(2~4줄, 한 줄에 여러 문장 가능).` : '1~2줄로 짧게 쓴다.'}`;
       const sys = buildSystem(c, { group: gid, names: members.map(x => x.name), recent: list.slice(-8) }).replace('사용자와 1:1 메신저 대화를 한다', '사용자가 만든 단톡방에서 다른 사람들과 함께 대화한다') + extra;
       let r = '';
       const gCmd = isCmdText(text);
-      try { r = (await callAIRetry(sys + (gCmd ? CMD_RULE : ''), recent, { maxTokens: gCmd ? 1200 : 800 })).trim(); } catch (e) { toast(`⚠️ ${c.name}: ${e.message}`, 4000); continue; }
+      try { r = (await callAIRetry(sys + (gCmd ? CMD_RULE : ''), recent, { maxTokens: gCmd ? 1200 : EXPLAIN_RE.test(text) ? 1500 : 800 })).trim(); } catch (e) { toast(`⚠️ ${c.name}: ${e.message}`, 4000); continue; }
       const gsm = takeStMsg(r); r = gsm.text; if (gsm.msg !== null && STMSG_ASK_RE.test(text)) await applyStMsg(c, gsm.msg);
       r = takeSns(takeAway(r).text).text; const st = takeStatus(r); r = st.text;
       const en = c.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); r = r.replace(new RegExp('^\\s*(?:\\[' + en + '\\]|' + en + '\\s*[:：])\\s*', 'gm'), '');
       if (!settings.allowActions) r = stripActions(r) || r;
       r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
-      r = r.split('\n').map(x => x.trim()).filter(l => l && !/^\[[^\]]{1,12}\]/.test(l)).slice(0, gCmd ? 20 : 3).join('\n');
+      r = r.split('\n').map(x => x.trim()).filter(l => l && !/^\[[^\]]{1,12}\]/.test(l)).slice(0, gCmd ? 20 : EXPLAIN_RE.test(text) ? 4 : 3).join('\n');
       if (!r) continue;
       r = fixUserVocative(c, fixNameJosa(r, namesFor(c, members.map(x => x.name))));
       if (!gCmd) { applyStatus(c, st); if (st.scene) c.scene = { text: st.scene, ts: Date.now(), from: 'group' }; }
