@@ -3012,7 +3012,7 @@ async function sendGroup() {
       r = r.replace(/[\u3040-\u30ff\u4e00-\u9fff]+/g, '').replace(/[ \t]{2,}/g, ' ').trim();
       r = r.split('\n').map(x => x.trim()).filter(l => l && !/^\[[^\]]{1,12}\]/.test(l)).slice(0, gCmd ? 20 : EXPLAIN_RE.test(text) ? 4 : 3).join('\n');
       if (!r) continue;
-      r = fixUserVocative(c, fixNameJosa(r, namesFor(c, members.map(x => x.name))));
+      r = trimRepeatVocatives(c, fixUserVocative(c, fixNameJosa(r, namesFor(c, members.map(x => x.name)))));
       if (!gCmd) { applyStatus(c, st); if (st.scene) c.scene = { text: st.scene, ts: Date.now(), from: 'group' }; }
       list.push({ role: 'assistant', speaker: c.id, speakerName: c.name, text: r, ts: Date.now() });
       pushGroupRecent(g, c.name, r);
