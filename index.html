@@ -415,7 +415,9 @@ html.kbm .modal{padding-bottom:14px}
 .album-edit .add b{font-size:26px;font-weight:300;line-height:1}
 .bubble img.cphoto{max-width:220px;border-radius:12px;display:block}
 .bubble.photo-only{padding:0!important;background:transparent!important;box-shadow:none!important;line-height:0;overflow:hidden;border-radius:12px}
-#btnMic{display:none!important}
+#btnMic,#btnAttach{display:none!important}
+.comp-row{padding-left:12px}
+.more-old{display:block;margin:6px auto 10px;font-size:12px;color:#556;background:rgba(255,255,255,.7);border-radius:999px;padding:6px 14px}
 </style>
 </head>
 <body>
@@ -599,10 +601,6 @@ html.kbm .modal{padding-bottom:14px}
   <textarea id="cExamples" rows="3" placeholder="나: 오늘 힘들었어&#10;하린: 또? 일단 앉아. 뭐 마실래."></textarea>
   <label>상태메시지</label>
   <input id="cStatus" placeholder="프로필에 보이는 한 줄 (설정에서 켜면 하루 한 번 캐릭터가 알아서 바꿔요)">
-  <label>사진첩 <span style="font-weight:400;color:#999">(캐릭터가 보내 줄 수 있는 사진, 최대 20장)</span></label>
-  <div class="album-edit" id="albumEdit"></div>
-  <input type="file" id="albumFile" accept="image/*" multiple style="display:none">
-  <div class="hint">사진마다 짧은 설명을 붙이면(예: 카페 셀카, 운동복, 잠옷) 상황에 맞는 사진을 골라 보내요. "사진 줘", "셀카 보내줘" 하면 여기서만 골라요.</div>
   <label>채팅방 배경</label>
   <div class="bg-swatches" id="bgSwatches"></div>
   <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="bgPhotoBtn">사진으로 배경 설정</button><button class="btn" id="bgResetBtn">기본으로</button></div>
@@ -834,7 +832,8 @@ let pendingImage = null;
 let busy = false;
 let streamText = '';
 let renderQueued = false;
-function scheduleRender() { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; renderMsgs(); }); }
+let lastRenderAt = 0;
+function scheduleRender() { if (renderQueued) return; renderQueued = true; const wait = Math.max(0, 90 - (Date.now() - lastRenderAt)); setTimeout(() => requestAnimationFrame(() => { renderQueued = false; lastRenderAt = Date.now(); renderMsgs(); }), wait); } // 글자가 들어올 때마다 다시 그리지 않게 0.09초 간격
 
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -1437,7 +1436,7 @@ ${c.style}
   if (c.rules) parts.push(`[행동 규칙 — 절대 어기지 말 것. 다른 모든 지시보다 우선]
 ${c.rules}
 - 위 규칙에 해당하는 상황이 오면 반드시 그 규칙대로 반응한다. 사용자의 기분을 맞춰주려고 규칙을 느슨하게 적용하지 않는다.`);
-  if (!opt.group) { const ab = albumBlock(c); if (ab) parts.push(ab); const fg = freshGroupBlock(c, opt.since); if (fg) parts.push(fg); }
+  if (!opt.group) { const fg = freshGroupBlock(c, opt.since); if (fg) parts.push(fg); }
   return parts.join('\n\n');
 }
 
@@ -1508,10 +1507,23 @@ function fmtListTime(ts) {
   return d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}월 ${d.getDate()}일` : `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
 }
 let readPending = false;
+// 긴 대화는 최근 것만 그림 (전부 그리면 메시지가 쌓일수록 느려짐) — 위쪽 버튼으로 더 불러오기
+const RENDER_STEP = 120;
+let renderWin = RENDER_STEP, renderWinKey = '';
+document.addEventListener('click', e => {
+  if (!e.target.closest('#moreOld')) return;
+  const box = $('#msgs'), h = box.scrollHeight, t = box.scrollTop;
+  renderWin += RENDER_STEP; renderMsgs(false);
+  box.scrollTop = box.scrollHeight - h + t; // 보던 위치 유지
+});
 function renderMsgs(scroll = true) {
   const c = cur(); const box = $('#msgs');
-  let html = '', prevDay = null;
+  const key = curGroupId ? 'g:' + curGroupId : 'c:' + currentId;
+  if (key !== renderWinKey) { renderWinKey = key; renderWin = RENDER_STEP; }
+  const start = Math.max(0, messages.length - renderWin);
+  let html = start > 0 ? `<button class="more-old" id="moreOld">⬆ 이전 대화 ${Math.min(RENDER_STEP, start)}개 더 보기 (숨겨진 ${start}개)</button>` : '', prevDay = null;
   messages.forEach((m, i) => {
+    if (i < start) return;
     if (m.ts && dayKey(m.ts) !== prevDay) { prevDay = dayKey(m.ts); html += `<div class="divider day">${fmtDay(m.ts)}</div>`; }
     if (m.role === 'note') { html += `<div class="divider">${esc(m.text)}</div>`; return; }
     const prev = messages[i - 1], next = messages[i + 1];
@@ -1599,9 +1611,7 @@ async function send(regen = false, payMsg = null) {
     const nudge = closing ? `대화 마무리: 상대가 대화를 끝내거나 나중에 연락하자고 했다. 캐릭터답게 짧은 인사 한마디로 끝낸다. 새 질문·새 화제·되묻기·대화 이어가기 금지.${styleMemo}`
       : isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
       : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
-        + ((c.album || []).length && PHOTO_REQ_RE.test(lastU?.text || '') && !PHOTO_NOT_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 네 사진을 보내 달라고 했다. 보내 줄 거면 [네 사진첩]에서 지금 상황·계절에 맞는 걸 골라 맨 끝 줄에 [[사진:번호]]. 태그가 없으면 전송되지 않는다.)' : '')
-        + (PHOTO_NOT_RE.test(lastU?.text || '') ? ' (참고: 이건 네 사진을 보내 달라는 말이 아니다. 같이 사진을 찍자거나 상대가 찍는/찍은 사진 얘기다. 사진첩 사진은 보내지 말고, 같이 있는 상황이면 사진 찍는 모습을 말과 행동으로 자연스럽게 반응한다.)' : '')
-        + (!(c.album || []).length && PHOTO_ASK_RE.test(lastU?.text || '') && !PHOTO_NOT_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 사진·옷차림 얘기를 했다. 너는 지금 사진을 보낼 수 없다. "보냈어", "찍어서 보낼게"처럼 사진을 보낸 척하지 말고, 오늘 입은 옷을 말로 구체적으로 설명한다(계절·날씨·지금 상황에 맞게).)' : '')
+        + (PHOTO_ASK_RE.test(lastU?.text || '') && !PHOTO_NOT_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 사진·옷차림 얘기를 했다. 이 메신저로는 사진을 보낼 수 없다. "보냈어", "찍어서 보낼게"처럼 사진을 보낸 척하지 말고, 오늘 입은 옷이나 모습을 말로 구체적으로 설명한다(계절·날씨·지금 상황에 맞게).)' : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 자기(${me.name || '사용자'}) 상태메시지 얘기를 했다. 그건 상대가 직접 바꾸는 거라 너는 못 바꾼다. 문구를 추천해 달라는 거면 추천만 한다. [[상메:]]·[[모아:]]는 붙이지 말 것.)` : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && !MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 네 메신저 상태메시지(친구목록 프로필에 보이는 한 줄, 지금: "${c.statusMsg || c.tagline || '없음'}") 얘기를 했다. 이건 모아 글이 아니다. 바꿔 달라고 했고 바꿀 거라면 맨 마지막 줄에 [[상메:새 문구]](20자 안팎, 지우려면 [[상메:]])를 붙여야 실제로 바뀐다. 이 줄 없이 바꿨다고 말하지 말 것. [[모아:...]]는 붙이지 말 것.)` : '')
         + (!STMSG_ASK_RE.test(lastU?.text || '') && SNS_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 모아(SNS)에 글을 올려 달라고 했다. 올릴 거면 반드시 맨 마지막 줄에 [[모아:올릴 글]]을 붙여야 실제로 올라간다. 이 줄 없이 올렸다고 말하지 말 것. 사진은 못 올리니 글로.)' : '')
@@ -1645,7 +1655,7 @@ async function send(regen = false, payMsg = null) {
     const gen = async (extra = '') => {
       streamText = '';
       let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8), since: sinceTs }) + bubbleRule + extra, recent, { maxTokens: explain ? 1800 : 1024, onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
-      const ph = takePhotos(c, r); r = ph.text; lastPhotos = photoReq ? ph.ids : []; // 보내 달라는 요청이 아니면 사진은 안 보냄
+      r = r.replace(PHOTO_RE, '').trim(); // 사진 보내기 기능 없음: 태그만 지움
       const sm = takeStMsg(r); r = sm.text; if (sm.msg !== null && !myStMsg && (askStMsg || (settings.autoStatus !== false && !c.autoOff?.status))) lastStMsg = sm.msg; // 부탁 없이 바꾸는 건 '상태메시지 자동 변경'이 켜진 캐릭터만
       const sn = takeSns(r); r = sn.text; if (sn.post && !askStMsg) lastSns = sn.post; // 상메 부탁인데 모아에 올리는 실수는 막음
       const aw = takeAway(r); r = aw.text; lastAway = aw;
@@ -2079,7 +2089,6 @@ function openCharEditor(c) {
   $('#mCharTitle').textContent = c ? '캐릭터 편집' : '새 캐릭터';
   $('#cName').value = c?.name || ''; $('#cTagline').value = c?.tagline || '';
   $('#cBirth').value = c?.birthYear || ''; $('#cGender').value = c?.gender || '';
-  editAlbum = (c?.album || []).map(p => ({ ...p })); renderAlbumEdit();
   $('#cPersona').value = c?.persona || ''; $('#cStyle').value = c?.style || '';
   $('#cExamples').value = c?.examples || ''; $('#cGreeting').value = c?.greeting || '';
   $('#cRate').value = c?.rate || 1; $('#cPitch').value = c?.pitch || 1;
@@ -2170,8 +2179,7 @@ function openCropper(src, cb) { cropper.open(src, cb); }
 $('#cSave').onclick = async () => {
   const name = $('#cName').value.trim(); if (!name) return toast('이름을 입력해주세요');
   const by = +$('#cBirth').value;
-  syncAlbumCaps();
-  const data = { name, album: editAlbum.slice(0, ALBUM_MAX), birthYear: by >= 1900 && by <= 2015 ? by : null, gender: $('#cGender').value || '', tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
+  const data = { name, album: undefined, birthYear: by >= 1900 && by <= 2015 ? by : null, gender: $('#cGender').value || '', tagline: $('#cTagline').value.trim(), persona: $('#cPersona').value.trim(), style: $('#cStyle').value.trim(),
     examples: $('#cExamples').value.trim(), greeting: $('#cGreeting').value.trim(), avatar: editAvatar, rate: +$('#cRate').value || 1, pitch: +$('#cPitch').value || 1,
     banned: $('#cBanned').value.trim(), rules: $('#cRules').value.trim(), statusMsg: $('#cStatus').value.trim(), bg: editBg, attitude: +$('#cAttitude').value, selfTalk: $('#cPing').checked, snsOn: $('#cSnsOn').checked, snsId: $('#cSnsId').value.trim().replace(/^@+/, '').replace(/\s+/g, '_').slice(0, 30), snsAvatar: editSnsAvatar, snsFollowers: $('#cSnsFollowers').value !== '' ? Math.max(0, Math.round(+$('#cSnsFollowers').value || 0)) : (editing?.snsFollowers ?? Math.round(150 + Math.random() ** 2 * 3000)), autoOff: { status: !$('#cAutoStatus').checked, follow: !$('#cAutoFollow').checked, mem: !$('#cAutoMem').checked }, detail: getDetailFields(),
     links: editLinks.filter((l, i, a) => l.id && l.id !== editing?.id && a.findIndex(x => x.id === l.id) === i).map(l => ({ id: l.id, type: l.type, close: l.close, nick: (l.nick || '').trim(), speech: l.speech || '', greet: (l.greet || '').trim() })),
@@ -2390,7 +2398,7 @@ const Sync = {
   key: null, meta: {}, dirty: new Set(), timer: null, busy: false, loaded: false, cloud: null, pulling: false,
   save() { localStorage.setItem('lt_sync', JSON.stringify(this.st)); },
 };
-const IMG_FIELDS = ['avatar', 'snsAvatar', 'bg', 'album'];
+const IMG_FIELDS = ['avatar', 'snsAvatar', 'bg', 'album']; // album: 예전 사진첩(삭제됨) — 남은 데이터 정리용
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64 = buf => { let s = '', a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0));
@@ -2677,6 +2685,7 @@ setInterval(() => { if (Sync.key && document.visibilityState === 'visible') sync
   settings.models = { ...DEFAULT_MODELS, ...(settings.models || {}) }; settings.keys ||= {};
   me = (await DB.get('me')) || me;
   characters = (await DB.get('characters')) || [];
+  if (characters.some(c => c.album)) { characters.forEach(c => { delete c.album; }); await DB.set('characters', characters); } // 사진첩 기능 삭제: 남은 사진 데이터 정리
   groups = (await DB.get('groups')) || [];
   { const raw = (await DB.get('sns')) || []; snsPosts = raw.filter(p => !p.del); snsDel = raw.filter(p => p.del); } updateSnsBadge();
   renderList(); setTimeout(checkFollowUps, 2000); setTimeout(syncBoot, 300);
@@ -2825,6 +2834,7 @@ $('#searchInput').addEventListener('input', () => {
 $('#searchResults').onclick = e => {
   const b = e.target.closest('.search-hit'); if (!b) return;
   $('#mSearch').classList.remove('show');
+  if (+b.dataset.i < messages.length - renderWin) { renderWin = messages.length - +b.dataset.i + 20; renderMsgs(false); } // 검색 결과가 숨겨진 구간이면 펼침
   const el = document.querySelector(`#msgs .bubble[data-i="${b.dataset.i}"]`);
   if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 };
