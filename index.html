@@ -279,10 +279,10 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .gm-item.dis{opacity:.4}
 .cmd-tag{display:inline-block;font-size:11px;font-weight:700;background:rgba(0,0,0,.12);border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
 details.more{margin-top:12px;border:1px solid var(--line,#e5e5e5);border-radius:12px;padding:8px 12px}
-details.more summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0;list-style:none}
-details.more summary::-webkit-details-marker{display:none}
-details.more summary::after{content:' ▾';color:var(--sub)}
-details.more[open] summary::after{content:' ▴'}
+details.more>summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0;list-style:none}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:' ▾';color:var(--sub)}
+details.more[open]>summary::after{content:' ▴'}
 details.more summary .cnt{font-weight:400;color:var(--sub);font-size:12px;margin-left:4px}
 /* ===== SNS (스레드 스타일) ===== */
 #paneSns{background:#fff}
@@ -418,6 +418,14 @@ html.kbm .modal{padding-bottom:14px}
 #btnMic,#btnAttach{display:none!important}
 .comp-row{padding-left:12px}
 .more-old{display:block;margin:6px auto 10px;font-size:12px;color:#556;background:rgba(255,255,255,.7);border-radius:999px;padding:6px 14px}
+details.link-box>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:14px;padding:2px 0}
+details.link-box>summary::-webkit-details-marker{display:none}
+details.link-box>summary b{font-weight:700}
+details.link-box>summary .ls{color:var(--sub,#888);font-size:12px;font-weight:400;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.link-box>summary::after{content:'▾';color:var(--sub,#999);font-size:12px}
+details.link-box[open]>summary::after{content:'▴'}
+details.link-box[open]>summary{margin-bottom:6px}
+#cLinksBox .cnt{font-weight:400;color:var(--sub,#888);margin-left:6px;font-size:13px}
 </style>
 </head>
 <body>
@@ -590,10 +598,12 @@ html.kbm .modal{padding-bottom:14px}
   <div class="hint" style="margin-top:0">같은 캐릭터로 '소꿉친구', '직장 상사' 같은 상황을 여러 개 만들어 두고 대화 중에 바꿀 수 있어요.</div>
   <div id="cConcepts" style="margin-top:8px"></div>
   <button class="btn" id="cAddConcept" style="width:100%;margin-top:6px">+ 콘셉트 추가</button>
-  <label>아는 사람</label>
-  <div class="hint" style="margin-top:0">다른 캐릭터와 관계를 연결하면 대화 중에 서로를 알고 언급해요. 연결하면 상대 캐릭터 쪽에도 자동으로 추가돼요.</div>
-  <div id="cLinks" style="margin-top:6px"></div>
-  <button class="btn" id="cAddLink" style="width:100%;margin-top:6px">+ 아는 사람 추가</button>
+  <details class="more" id="cLinksBox">
+    <summary>아는 사람<span class="cnt" id="cLinksCnt"></span></summary>
+    <div class="hint" style="margin-top:4px">다른 캐릭터와 관계를 연결하면 대화 중에 서로를 알고 언급해요. 연결하면 상대 캐릭터 쪽에도 자동으로 추가돼요. 이름 줄을 누르면 자세한 설정이 열려요.</div>
+    <div id="cLinks" style="margin-top:6px"></div>
+    <button class="btn" id="cAddLink" style="width:100%;margin-top:6px">+ 아는 사람 추가</button>
+  </details>
   <label>행동 규칙 (반드시 지킬 것)</label>
   <textarea id="cRules" rows="4" placeholder="캐릭터가 절대 어기면 안 되는 규칙을 한 줄에 하나씩.&#10;예) 상대가 반말하면 바로 지적한다&#10;예) 처음 보는 사이처럼 존댓말을 쓴다"></textarea>
   <div class="hint">여기 적은 규칙은 매 메시지마다 다시 알려줘서, 성격 설정보다 훨씬 강하게 지켜져요.</div>
@@ -924,7 +934,7 @@ document.addEventListener('change', async e => {
   for (const f of files) { try { editAlbum.push({ id: uid(), src: await fileToDataURL(f, 900, 0.82), cap: '' }); } catch (err) { toast('사진을 불러오지 못했어요'); } }
   e.target.value = ''; renderAlbumEdit();
 });
-const EXPLAIN_RE = /(설명|알려\s*(줘|줄래|주라|봐)|가르쳐|자세히|자세하게|길게|구체적으로|풀어서|정리해|어떻게\s*(해|하는|하면|돼|되는|된)|왜\s*그런\s*(지|거야|건지)|무슨\s*(뜻|의미)|뭐가\s*달라|차이가?\s*뭐|방법\s*(좀|이|은|알)|추천해\s*줘|어떤\s*게\s*좋)/;
+const EXPLAIN_RE = /(에\s*대해(서)?\s*(말해|얘기|알려|설명)|(이|가|란|이란)\s*(뭐야|뭔데|뭐지)\s*\?|장단점|비교해|어떻게\s*생각해|뭘\s*해야|팁\s*(좀|있|줘)|노하우|설명|알려\s*(줘|줄래|주라|봐)|가르쳐|자세히|자세하게|길게|구체적으로|풀어서|정리해|어떻게\s*(해|하는|하면|돼|되는|된)|왜\s*그런\s*(지|거야|건지)|무슨\s*(뜻|의미)|뭐가\s*달라|차이가?\s*뭐|방법\s*(좀|이|은|알)|추천해\s*줘|어떤\s*게\s*좋)/;
 const PHOTO_RE = /\[\[?\s*사진\s*[:：]\s*(\d{1,2})\s*\]\]?/g;
 const PHOTO_ASK_RE = /(사진|셀카|셀피|얼굴|인증\s*샷|모습|옷|뭐\s*입었|pic|selfie)/i; // 사진·옷 얘기 (메모용)
 // 캐릭터의 사진을 '보내 달라'는 요청일 때만 실제 전송 허용 ("우리 사진 찍을까?", "내 사진 봐" 같은 건 제외)
@@ -1399,7 +1409,7 @@ function buildSystem(c, opt = {}) {
   const bodyOn = BODY_RE.test(rcText); // 몸 상태·직접 만남 관련 얘기가 최근에 있을 때만 자세한 규칙
   const hasImg = rc.some(m => m.image), hasPay = rc.some(m => m.pay);
   parts.push(`[대화 규칙]
-${settings.allowActions ? `- 메신저 대화처럼 짧고 자연스럽게. 보통 1~4문장. 행동·표정 묘사는 *별표*로 짧게.` : `- 카톡 같은 메신저 채팅이다. 폰으로 보내는 메시지만, 보통 1~3문장·4줄 이하로 짧게 끊어 쓴다.
+${opt.explain ? `- 이번 답장은 상대가 부탁한 설명이다. 메신저 말투는 유지하되 길이 제한 없이 6~12문장으로 충분히 자세하게 쓴다.` : settings.allowActions ? `- 메신저 대화처럼 짧고 자연스럽게. 보통 1~4문장. 행동·표정 묘사는 *별표*로 짧게.` : `- 카톡 같은 메신저 채팅이다. 폰으로 보내는 메시지만, 보통 1~3문장·4줄 이하로 짧게 끊어 쓴다.
 - 행동·표정·상황 묘사(*웃으며*, (한숨), 미소 지으며)는 쓰지 않는다. 감정은 말투, ㅋㅋ·ㅠㅠ, 이모티콘, 숨소리·의성어(하아.., 으으, 헐)로 드러낸다.`}
 ${bodyOn ? `- [몸 상태·직접 만남] 지금 둘이 실제로 함께 있으면(런닝, 데이트, 술자리 등) 말풍선은 그 자리에서 소리 내 하는 말이다. 아프거나, 취했거나, 졸리거나, 운동 중이거나, 울거나, 웃음을 참는 등 몸 상태가 있으면 말 자체에 묻어나게 쓴다: 숨소리·감탄사(하아..하아.., 크으..!, 끄윽, 하암), 말 끊김·늘이기(나..너무..아파.., 잠, 잠깐만..). 취하면 혀 꼬임·오타·같은 말 반복·뜬금없는 웃음(히힣), 아프면 짧고 힘없이, 졸리면 늘어지게.
   예) "하아..하아.. 너무 아파..." / "크으..!! 이 맛이지" / "어으...나..너무..취햇더...히힣..." / "하아..하아.. 3km가 왜 이렇게 멀어 보이지?"
@@ -1616,9 +1626,10 @@ async function send(regen = false, payMsg = null) {
     const isCmd = !!newestU && !newestU.pay && isCmdText(newestU.text);
     const callback = !isCmd && isCallbackTurn(chatMsgs);
     const closing = callback || (!isCmd && isClosingTurn(chatMsgs));
+    const explain = !closing && !isCmd && EXPLAIN_RE.test(lastU?.text || '');
     const nudge = closing ? `대화 마무리: 상대가 대화를 끝내거나 나중에 연락하자고 했다. 캐릭터답게 짧은 인사 한마디로 끝낸다. 새 질문·새 화제·되묻기·대화 이어가기 금지.${styleMemo}`
       : isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
-      : (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
+      : (explain ? '★설명 모드: 상대가 자세한 설명을 원한다. 이번 답장만은 말투 설정의 "짧게"보다 이게 우선이다 — 네 말투 그대로 핵심·이유·구체적인 예시·정리까지 6~12문장으로 충분히 길게 풀어서 말할 것. ' : '') + (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
         + (PHOTO_ASK_RE.test(lastU?.text || '') && !PHOTO_NOT_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 사진·옷차림 얘기를 했다. 이 메신저로는 사진을 보낼 수 없다. "보냈어", "찍어서 보낼게"처럼 사진을 보낸 척하지 말고, 오늘 입은 옷이나 모습을 말로 구체적으로 설명한다(계절·날씨·지금 상황에 맞게).)' : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 자기(${me.name || '사용자'}) 상태메시지 얘기를 했다. 그건 상대가 직접 바꾸는 거라 너는 못 바꾼다. 문구를 추천해 달라는 거면 추천만 한다. [[상메:]]·[[모아:]]는 붙이지 말 것.)` : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && !MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 네 메신저 상태메시지(친구목록 프로필에 보이는 한 줄, 지금: "${c.statusMsg || c.tagline || '없음'}") 얘기를 했다. 이건 모아 글이 아니다. 바꿔 달라고 했고 바꿀 거라면 맨 마지막 줄에 [[상메:새 문구]](20자 안팎, 지우려면 [[상메:]])를 붙여야 실제로 바뀐다. 이 줄 없이 바꿨다고 말하지 말 것. [[모아:...]]는 붙이지 말 것.)` : '')
@@ -1643,7 +1654,6 @@ async function send(regen = false, payMsg = null) {
     // 이번 답장의 말풍선 개수를 랜덤으로 (1개 35% · 2개 40% · 3개 25%)
     const roll = Math.random();
     // 설명해 달라는 말이면 길고 자세하게 (말풍선 3~4개, 한 풍선에 여러 문장)
-    const explain = !closing && !isCmd && EXPLAIN_RE.test(lastUser);
     const target = closing ? 1 : explain ? (roll < 0.5 ? 3 : 4) : roll < 0.35 ? 1 : roll < 0.75 ? 2 : 3;
     const closeRule = closing ? `\n\n[대화 마무리 — 이번 답장에만 적용, 다른 지시보다 우선]
 상대가 대화를 마무리하려 하거나(작별 인사, 나중에 연락하자, 잘 자 등) 네가 '이따 연락할게'라고 한 데 상대가 동의했다.
@@ -1662,7 +1672,7 @@ async function send(regen = false, payMsg = null) {
     const myStMsg = askStMsg && MY_STMSG_RE.test(lastU?.text || '');
     const gen = async (extra = '') => {
       streamText = '';
-      let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8), since: sinceTs }) + bubbleRule + extra, recent, { maxTokens: explain ? 1800 : 1024, onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
+      let r = (await callAI(buildSystem(c, { recent: chatMsgs.slice(-8), since: sinceTs, explain }) + bubbleRule + extra, recent, { maxTokens: explain ? 1800 : 1024, onDelta: OPENAI_COMPAT.includes(settings.provider) ? full => { streamText = liveText(full); scheduleRender(); } : null })).trim();
       r = r.replace(PHOTO_RE, '').trim(); // 사진 보내기 기능 없음: 태그만 지움
       const sm = takeStMsg(r); r = sm.text; if (sm.msg !== null && !myStMsg && (askStMsg || (settings.autoStatus !== false && !c.autoOff?.status))) lastStMsg = sm.msg; // 부탁 없이 바꾸는 건 '상태메시지 자동 변경'이 켜진 캐릭터만
       const sn = takeSns(r); r = sn.text; if (sn.post && !askStMsg) lastSns = sn.post; // 상메 부탁인데 모아에 올리는 실수는 막음
@@ -1958,8 +1968,10 @@ function renderLinkEditor() {
   const opt = (list, v) => list.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   const sp = v => SPEECH.map(([k, t]) => `<option value="${k}" ${k === (v || '') ? 'selected' : ''}>${t}</option>`).join('');
   const meName = $('#cName').value.trim() || '이 캐릭터';
+  $('#cLinksCnt').textContent = editLinks.length ? `${editLinks.length}명` : '';
   $('#cLinks').innerHTML = editLinks.map((l, i) => { const oName = others.find(o => o.id === l.id)?.name || '상대'; return `
-    <div class="link-box" data-li="${i}">
+    <details class="link-box" data-li="${i}" ${openLinks.has(i) ? 'open' : ''}>
+      <summary><b>${esc(oName)}</b><span class="ls">${esc((l.type || '').split(' (')[0])} · ${esc(l.close || '')}${l.nick ? ' · ' + esc(l.nick) : ''}</span></summary>
       <div class="lb-head"><select data-f="id">${others.map(o => `<option value="${o.id}" ${o.id === l.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select><button data-ldel="${i}">삭제</button></div>
       <select data-f="type">${opt(LINK_TYPES, l.type)}</select>
       <select data-f="close">${opt(LINK_CLOSE, l.close)}</select>
@@ -1971,21 +1983,24 @@ function renderLinkEditor() {
       <input data-f="tNick" value="${esc(l.tNick || '')}" placeholder="상대가 부르는 호칭 (선택)">
       <select data-f="tSpeech">${sp(l.tSpeech)}</select>
       <input data-f="tGreet" value="${esc(l.tGreet || '')}" placeholder="인사 (예: 안녕하세요~)">
-    </div>`; }).join('');
+    </details>`; }).join('');
 }
+let openLinks = new Set(); // 펼쳐 둔 항목 기억 (다시 그려도 유지)
+$('#cLinks').addEventListener('toggle', e => { const d = e.target.closest?.('details.link-box'); if (!d) return; const i = +d.dataset.li; if (d.open) openLinks.add(i); else openLinks.delete(i); }, true);
 $('#cLinks').addEventListener('change', e => {
   const b = e.target.closest('.link-box'), f = e.target.dataset.f; if (!b || !f) return;
   const l = editLinks[+b.dataset.li]; l[f] = e.target.value;
   if (f === 'id') { const back = characters.find(o => o.id === l.id)?.links?.find(x => x.id === editing?.id); Object.assign(l, { tNick: back?.nick || '', tSpeech: back?.speech || '', tGreet: back?.greet || '' }); renderLinkEditor(); }
 });
 $('#cLinks').addEventListener('input', e => { const b = e.target.closest('.link-box'), f = e.target.dataset.f; if (b && ['nick', 'greet', 'tNick', 'tGreet'].includes(f)) editLinks[+b.dataset.li][f] = e.target.value; });
-$('#cLinks').addEventListener('click', e => { const d = e.target.dataset.ldel; if (d !== undefined) { editLinks.splice(+d, 1); renderLinkEditor(); } });
+$('#cLinks').addEventListener('click', e => { const d = e.target.dataset.ldel; if (d !== undefined) { editLinks.splice(+d, 1); openLinks = new Set([...openLinks].filter(i => i < +d).concat([...openLinks].filter(i => i > +d).map(i => i - 1))); renderLinkEditor(); } });
 $('#cName').addEventListener('change', () => { if ($('#mChar').classList.contains('show')) renderLinkEditor(); });
 $('#cAddLink').onclick = () => {
   const others = characters.filter(x => x.id !== editing?.id && !editLinks.some(l => l.id === x.id));
   if (!others.length) return toast('연결할 수 있는 캐릭터를 모두 추가했어요');
   const back = others[0].links?.find(x => x.id === editing?.id);
-  editLinks.push({ id: others[0].id, type: LINK_TYPES[0], close: LINK_CLOSE[2], nick: '', speech: '', greet: '', tNick: back?.nick || '', tSpeech: back?.speech || '', tGreet: back?.greet || '' }); renderLinkEditor();
+  editLinks.push({ id: others[0].id, type: LINK_TYPES[0], close: LINK_CLOSE[2], nick: '', speech: '', greet: '', tNick: back?.nick || '', tSpeech: back?.speech || '', tGreet: back?.greet || '' });
+  openLinks.add(editLinks.length - 1); $('#cLinksBox').open = true; renderLinkEditor();
 };
 // 관계는 양쪽에 같게 유지 (애칭은 각자)
 function syncLinks(c, theirs) {
@@ -2105,6 +2120,7 @@ function openCharEditor(c) {
   editConcepts = JSON.parse(JSON.stringify(c?.concepts || []));
   setDetailFields(c?.detail); $('#cMore').open = false;
   renderConceptEditor();
+  openLinks = new Set(); $('#cLinksBox').open = false;
   editLinks = JSON.parse(JSON.stringify((c?.links || []).filter(l => characters.some(o => o.id === l.id && o.id !== c?.id))))
     .map(l => { const back = characters.find(o => o.id === l.id)?.links?.find(x => x.id === c?.id); return { ...l, tNick: back?.nick || '', tSpeech: back?.speech || '', tGreet: back?.greet || '' }; });
   renderLinkEditor();
