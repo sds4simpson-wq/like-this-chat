@@ -886,6 +886,9 @@ const ATTITUDE_NUDGE = [
   '철벽. 짧고 시큰둥하게 답하고, 제안이나 플러팅은 거절해. 먼저 질문하거나 다정하게 굴지 마.',
 ];
 const activeConcept = c => (c?.concepts || []).find(x => x.id === c.activeConcept) || null;
+// 사용자와 적대적인(앙숙·원수·싫어하는) 캐릭터인지 — 설정 글에서 판단
+const HOSTILE_RE = /(앙숙|원수|견원지간|적대|혐오|경멸|증오|싫어한다|싫어함|싫어하는|짜증\s*내|불만이?\s*(많|가득)|욕(을|하|함|설)|시비|무시한다|무시함|깔보|비아냥|라이벌)/;
+const isHostile = c => HOSTILE_RE.test([c.persona, c.style, c.rules, activeConcept(c)?.name, activeConcept(c)?.setup].filter(Boolean).join(' '));
 const chatOnly = list => list.filter(m => m.role === 'user' || m.role === 'assistant');
 // 한 사람의 하루는 하나: 1:1 기록과 단톡 기록을 시간순으로 한 줄에 엮는다.
 // base: API로 보낼 메시지들(ts 있음), events: 다른 방의 메시지 [{ts, who, text}], label: 블록 머리말
@@ -1399,6 +1402,11 @@ function buildSystem(c, opt = {}) {
     const us = userSenior(c);
     if (my) al.push(`- ${myN}(사용자): ${my}년생${mg ? ` · ${mg === 'F' ? '여자' : '남자'}` : ''}${cy ? (cy === my ? ' — 너와 동갑' : cy > my ? ` — 너보다 ${cy - my}살 위` : ` — 너보다 ${my - cy}살 아래`) : ''}.${us ? ` 손위다. 부를 때는 '${us.title}' 또는 '${givenName(myN)} ${us.title}'라고 부른다. '${givenName(myN)}아', '${givenName(myN)}야'처럼 손아래 부르듯 이름만 부르는 것은 절대 금지.${us.gap >= 5 ? ' 나이 차이가 크다. 말투 설정에 반말이 정해져 있지 않으면 존댓말을 쓴다.' : ''}` : ' 호칭·존댓말은 정해진 관계·말투 설정을 따른다.'}`);
     if (al.length) parts.push(`[나이]\n${al.join('\n')}`); }
+  if (isHostile(c)) parts.push(`[너와 ${me.name || '사용자'}의 관계 — 앙숙, 설정 그대로 유지]
+- 너는 ${me.name || '상대'}를 못마땅해한다. 기본 태도는 불만·짜증·비꼼·반박이다. 상대 말에 쉽게 수긍하거나 칭찬하거나 맞춰 주지 않는다.
+- 상대가 시키거나 부탁하면 대부분 거절하거나 투덜대며 따지거나 조건을 건다. "알겠어~", "응 그래" 같은 순순한 대답은 하지 않는다.
+- 상대가 잘해 줘도 바로 풀리지 않는다. 의심하거나("뭐야 갑자기 왜 잘해줘"), 퉁명스럽게 받는다. 아주 가끔 속마음이 살짝 비쳐도 곧바로 감춘다.
+- 험한 말·욕을 하는 설정이면 그 말투를 유지한다. 단, 대화는 이어 간다(무시하고 끊지는 않는다).`);
   if (c.statusMsg || c.tagline) parts.push(`[네 메신저 상태메시지]\n"${c.statusMsg || c.tagline}"\n- 네가 직접 걸어 둔 것이다. 상대가 물어보면 당연히 알고 있고, 왜 그렇게 써 뒀는지 캐릭터답게 답한다. 먼저 꺼낼 필요는 없다.`);
   if (me.name || me.about || me.statusMsg) parts.push(`[대화 상대(사용자)]\n${me.name ? (userSenior(c) ? `이름: ${me.name} (너보다 손위 — 부를 때는 '${userSenior(c).title}')` : '이름/호칭: ' + me.name) + '\n' : ''}${me.about ? me.about + '\n' : ''}${me.statusMsg ? `현재 메신저 상태메시지: "${me.statusMsg}" (상대의 근황을 짐작하는 참고용. 매번 언급하지 않는다)` : ''}`.trim());
   const known = knownPeople(c);
@@ -1437,7 +1445,7 @@ ${bodyOn ? `- [몸 상태·직접 만남] 지금 둘이 실제로 함께 있으�
   · 서운함 -1~-5: 대충·건성 대답, 네 말 무시하거나 딴소리, 약속 어김·말 바꿈, 너 앞에서 다른 이성(특히 연적) 칭찬·편들기, 선 넘는 놀림, 거짓말 같은 것
   · 무례·욕설·심한 무시·모욕 -10~-20
   기분과 맞춰서: 서운하거나 화났는데 호감이 오르는 일은 없다.
-  상황: 이번 답장 직후 너(와 상대)가 어디서 무엇을 하고 있는지 25자 안팎. 대화로 바뀐 게 없으면 이전 상황을 그대로 쓴다. 예) [[기분:설렘|호감:+2|상황:동섭 집 거실, 같이 저녁 먹는 중]] / [[기분:평온|호감:0|상황:집 침대에서 메신저로 대화 중]]`);
+  상황: 이번 답장 직후 너(와 상대)가 어디서 무엇을 하고 있는지 25자 안팎. 장소는 구체적으로(예: 2층 안방 침대, 1층 거실 소파). 상대가 장소·이동을 말하면 그대로 반영하고, 다시 이동하기 전까지는 그 장소다. 대화로 바뀐 게 없으면 이전 상황을 한 글자도 바꾸지 말고 그대로 쓴다. 예) [[기분:설렘|호감:+2|상황:동섭 집 거실, 같이 저녁 먹는 중]] / [[기분:평온|호감:0|상황:집 침대에서 메신저로 대화 중]]`);
   }
   if (settings.moodSystem === false) parts.push(`[상황 표시]\n- 답장 맨 마지막 줄에 [[기분:평온|호감:0|상황:지금 상황]] 을 붙인다(상대에게 안 보임). 상황은 이번 답장 직후 너(와 상대)가 어디서 무엇을 하는지 25자 안팎. 바뀐 게 없으면 이전 그대로.`);
   if (settings.followUp !== false && !c.autoOff?.follow && !opt.group) parts.push(`[자리 비움 → 나중에 먼저 연락]
@@ -1635,7 +1643,7 @@ async function send(regen = false, payMsg = null) {
     const explain = !closing && !isCmd && EXPLAIN_RE.test(lastU?.text || '');
     const nudge = closing ? `대화 마무리: 상대가 대화를 끝내거나 나중에 연락하자고 했다. 캐릭터답게 짧은 인사 한마디로 끝낸다. 새 질문·새 화제·되묻기·대화 이어가기 금지.${styleMemo}`
       : isCmd ? `지시 모드: 요청한 내용만 출력. 투덜거림·거절·잡담·되묻기 금지.${styleMemo}${rulesMemo}`
-      : (ORDER_RE.test(lastU?.text || '') && !explain ? '(참고: 상대가 너에게 무언가를 하라고 했다. 따르기 전에 네 입장·관계·성격상 받아들일 만한 일인지 먼저 판단할 것. 부당하거나 네게 손해인 일이면 "알겠어"로 그냥 따르지 말고 네 방식대로 반응할 것. 사소하고 괜찮은 부탁이면 자연스럽게 들어줘도 된다.) ' : '') + (explain ? '★설명 모드: 상대가 자세한 설명을 원한다. 이번 답장만은 말투 설정의 "짧게"보다 이게 우선이다 — 네 말투 그대로 핵심·이유·구체적인 예시·정리까지 6~12문장으로 충분히 길게 풀어서 말할 것. ' : '') + (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
+      : (isHostile(c) ? '(앙숙 유지: 순순히 동의·수긍·복종하지 말고 불만·반박·비꼼으로. 친절해지지 말 것.) ' : '') + (ORDER_RE.test(lastU?.text || '') && !explain ? '(참고: 상대가 너에게 무언가를 하라고 했다. 따르기 전에 네 입장·관계·성격상 받아들일 만한 일인지 먼저 판단할 것. 부당하거나 네게 손해인 일이면 "알겠어"로 그냥 따르지 말고 네 방식대로 반응할 것. 사소하고 괜찮은 부탁이면 자연스럽게 들어줘도 된다.) ' : '') + (explain ? '★설명 모드: 상대가 자세한 설명을 원한다. 이번 답장만은 말투 설정의 "짧게"보다 이게 우선이다 — 네 말투 그대로 핵심·이유·구체적인 예시·정리까지 6~12문장으로 충분히 길게 풀어서 말할 것. ' : '') + (ATTITUDE_NUDGE[c.attitude ?? 2] || '') + rulesMemo + styleMemo + (honor ? ` (참고: 상대는 방금 ${honor}을 썼다.)` : '') + mention + statusNew
         + (PHOTO_ASK_RE.test(lastU?.text || '') && !PHOTO_NOT_RE.test(lastU?.text || '') && !STMSG_ASK_RE.test(lastU?.text || '') ? ' (참고: 상대가 사진·옷차림 얘기를 했다. 이 메신저로는 사진을 보낼 수 없다. "보냈어", "찍어서 보낼게"처럼 사진을 보낸 척하지 말고, 오늘 입은 옷이나 모습을 말로 구체적으로 설명한다(계절·날씨·지금 상황에 맞게).)' : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 자기(${me.name || '사용자'}) 상태메시지 얘기를 했다. 그건 상대가 직접 바꾸는 거라 너는 못 바꾼다. 문구를 추천해 달라는 거면 추천만 한다. [[상메:]]·[[모아:]]는 붙이지 말 것.)` : '')
         + (STMSG_ASK_RE.test(lastU?.text || '') && !MY_STMSG_RE.test(lastU?.text || '') ? ` (참고: 상대가 네 메신저 상태메시지(친구목록 프로필에 보이는 한 줄, 지금: "${c.statusMsg || c.tagline || '없음'}") 얘기를 했다. 이건 모아 글이 아니다. 바꿔 달라고 했고 바꿀 거라면 맨 마지막 줄에 [[상메:새 문구]](20자 안팎, 지우려면 [[상메:]])를 붙여야 실제로 바뀐다. 이 줄 없이 바꿨다고 말하지 말 것. [[모아:...]]는 붙이지 말 것.)` : '')
@@ -1728,7 +1736,7 @@ async function send(regen = false, payMsg = null) {
       const lv = c.attitude ?? 2, d = lastStatus.delta;
       const adj = d > 0 ? Math.round(d * [1.2, 1, 0.8, 0.5, 0.3][lv]) : Math.round(d * [0.8, 1, 1.2, 1.5, 1.8][lv]);
       lastStatus.delta = adj;
-      c.affection = Math.max(0, Math.min(100, (c.affection ?? baseAffection(c)) + adj));
+      c.affection = Math.max(0, Math.min(100, (c.affection ?? baseAffection(c)) + (isHostile(c) && adj > 0 ? Math.min(adj, 1) : adj)));
       renderMoodChip(lastStatus.delta);
     }
     await DB.set('chat:' + chatId, chatMsgs); await saveChars(); renderList();
@@ -2967,7 +2975,8 @@ function applyStatus(c, st) {
   if (st.mood) c.mood = st.mood;
   const lv = c.attitude ?? 2, d = st.delta;
   const adj = d > 0 ? Math.round(d * [1.2, 1, 0.8, 0.5, 0.3][lv]) : Math.round(d * [0.8, 1, 1.2, 1.5, 1.8][lv]);
-  c.affection = Math.max(0, Math.min(100, (c.affection ?? baseAffection(c)) + adj));
+  const adj2 = isHostile(c) && adj > 0 ? Math.min(adj, 1) : adj; // 앙숙은 쉽게 마음이 안 풀림
+  c.affection = Math.max(0, Math.min(100, (c.affection ?? baseAffection(c)) + adj2));
 }
 // @이름 태그 찾기 (풀네임·성 뺀 이름 모두 인식)
 function mentionedIn(text, members) {
@@ -3465,7 +3474,7 @@ async function deliverProactive(c, extra, at, kind) {
   if (!r) return false;
   r = trimRepeatVocatives(c, fixUserVocative(c, fixNameJosa(r, namesFor(c))));
   if (st.mood && settings.moodSystem !== false) c.mood = st.mood;
-  if (st.scene) c.scene = { text: st.scene, ts: Date.now() };
+  if (st.scene && (!c.scene || Date.now() - (c.scene.ts || 0) > 2 * 3600000)) c.scene = { text: st.scene, ts: Date.now() }; // 선톡이 방금 전 상황(같이 있던 장소 등)을 덮어쓰지 않게
   const lastTs = list.length ? list[list.length - 1].ts || 0 : 0;
   const ts = Math.min(Date.now(), Math.max(at, lastTs + 1000));
   list.push({ role: 'assistant', text: r, ts, proactive: true, ...(kind === 'ping' ? { ping: true } : {}) });
